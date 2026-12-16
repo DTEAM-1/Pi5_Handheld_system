@@ -118,7 +118,7 @@ It keeps only what RetroPie and GitHub cannot give back, and removes passwords a
 
 | Folder | Content |
 |---|---|
-| [`docs/`](docs) | Hardware, backup, the 7 diagrams |
+| [`docs/`](docs) | Hardware, backup, the 7 diagrams, photos |
 | [`firmware/`](firmware) | Teensy LC sketch |
 | [`system/`](system) | Fan and amplifier services, Wi-Fi setting |
 | [`wireless-display/`](wireless-display) | Wireless display for any RetroPie on Trixie: installer, menu, guide for each type of TV |
