@@ -14,7 +14,7 @@ die()  { printf '\nSTOPPED: %s\n' "$*" >&2; exit 1; }
 
 # Everything here uses /home/pi, as the saved settings do.
 [ "$(id -un)" = pi ] || die "run this as the user 'pi', without sudo"
-sudo -v || die "sudo is needed"
+sudo true || die "sudo is needed"
 
 keep_original() { [ -e "$1.before-handheld" ] || sudo cp -p "$1" "$1.before-handheld"; }
 

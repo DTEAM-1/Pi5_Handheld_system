@@ -17,7 +17,9 @@ git clone https://github.com/DTEAM-1/Pi5_Handheld_system.git
 bash Pi5_Handheld_system/wireless-display/install.sh
 ```
 
-The installer asks for a name and a password. They protect the Sunshine web page, used to pair a TV. Restart the console at the end.
+It installs only what is missing, and upgrades or removes nothing. Restart the console at the end.
+
+**Passwords:** the scripts never ask for one, read one or store one. If `[sudo] password` appears, it is the system asking, and only the system sees the answer. The login of the Sunshine web page is created by you, on that page.
 
 Run it again at any time to update. To take it out: `bash install.sh remove`.
 
@@ -42,7 +44,7 @@ Only Google TV was tested with this console. LG and Samsung use unofficial apps,
 2. On the console: RetroPie menu, **Wireless display**, **Console screen + TV**.
 3. On the TV, open Moonlight and pick the console. Not listed? Choose *Add PC* and type the address shown in the Wireless display menu.
 4. The TV shows a 4-digit PIN.
-5. On a phone or computer, open `https://<console address>:47990`. The browser warns about the certificate: continue, it is your own console. Log in, open the **PIN** page, type the PIN.
+5. On a phone or computer, open `https://<console address>:47990`. The browser warns about the certificate: continue, it is your own console. The first time, the page asks you to create its login: do it right after installing. Then open the **PIN** page and type the PIN.
 
 Moonlight settings to start with:
 

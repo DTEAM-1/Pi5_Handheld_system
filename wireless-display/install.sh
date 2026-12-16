@@ -32,7 +32,17 @@ ask()  { local a; [ -t 0 ] || return 0; read -rp "   $1 [Y/n] " a; [[ ! "$a" =~ 
 
 [ "$(id -u)" -ne 0 ] || die "run it as the RetroPie user, without sudo"
 [ -d "$ALL" ] && [ -d "$MENU" ] || die "RetroPie is not installed for this user"
-sudo -v || die "sudo is needed"
+sudo true || die "sudo is needed"
+
+# Installs only what is missing: nothing already there is upgraded or removed
+need() {           # need [-t release] package...
+  local t=() p miss=(); [ "$1" = -t ] && { t=(-t "$2"); shift 2; }
+  for p in "$@"; do [ "$(dpkg-query -W -f='${db:Status-Status}' "$p" 2>/dev/null)" = installed ] || miss+=("$p"); done
+  [ ${#miss[@]} -eq 0 ] && return 0
+  echo "   installing: ${miss[*]}"
+  [ -n "${UPDATED:-}" ] || { sudo apt-get update -q || return 1; UPDATED=1; }
+  sudo apt-get install -y -q --no-upgrade --no-remove "${t[@]}" "${miss[@]}"
+}
 
 gamelist() {       # gamelist add|remove
   python3 - "$GL" "$1" "${2:-}" <<'PY'
@@ -81,8 +91,8 @@ for f in wireless-display.sh wireless-display-root wireless-display.png; do [ -f
 . /etc/os-release; ARCH=$(dpkg --print-architecture)
 say "System: ${PRETTY_NAME:-?}, $ARCH"
 [ -r /proc/device-tree/model ] && ok "$(tr -d '\0' < /proc/device-tree/model)"
-sudo apt-get update -q || die "apt-get update failed"
-sudo apt-get install -y -q curl dialog alsa-utils libcap2-bin python3 || die "apt failed"
+need curl dialog alsa-utils libcap2-bin python3 || die "apt failed, nothing was changed"
+ok "tools present"
 
 # -------------------------------------------------------------------- sound
 say "Sound"
@@ -94,8 +104,8 @@ else
   # All PipeWire packages must come from the same place
   T=(); V=$(dpkg-query -W -f='${Version}' libpipewire-0.3-0t64 2>/dev/null || dpkg-query -W -f='${Version}' libpipewire-0.3-0 2>/dev/null)
   [[ "$V" == *bpo* ]] && T=(-t "$VERSION_CODENAME-backports")
-  sudo apt-get install -y -q "${T[@]}" pipewire pipewire-pulse pipewire-alsa wireplumber || die "PipeWire install failed"
-  sudo apt-get install -y -q pulseaudio-utils || die "apt failed"
+  need "${T[@]}" pipewire pipewire-pulse pipewire-alsa wireplumber || die "PipeWire install failed"
+  need pulseaudio-utils || die "apt failed"
   systemctl --user mask --now pipewire.socket pipewire.service pipewire-pulse.socket pipewire-pulse.service wireplumber.service >/dev/null 2>&1 && MASKED=1
   # ~/.asoundrc sometimes belongs to root
   [ -e "$HOME/.asoundrc" ] && [ ! -O "$HOME/.asoundrc" ] && sudo chown "$(id -u):$(id -g)" "$HOME/.asoundrc"
@@ -118,7 +128,7 @@ else
   done
   [ -n "$URL" ] || die "no Sunshine package for $ID $VERSION_CODENAME $ARCH in $TAG. See https://github.com/LizardByte/Sunshine/releases"
   echo "   $URL"; P=$(mktemp -d)/sunshine.deb
-  curl -fL --progress-bar "$URL" -o "$P" && chmod 755 "$(dirname "$P")" && sudo apt-get install -y -q "$P" || die "Sunshine install failed"
+  curl -fL --progress-bar "$URL" -o "$P" && chmod 755 "$(dirname "$P")" && sudo apt-get install -y -q --no-remove "$P" || die "Sunshine install failed"
   rm -rf "$(dirname "$P")"
 fi
 systemctl --user disable --now sunshine.service app-dev.lizardbyte.app.Sunshine.service >/dev/null 2>&1
@@ -189,16 +199,7 @@ if systemctl is-active -q NetworkManager; then
   ok "Wi-Fi power saving off after the next restart (it cuts the stream)"
 fi
 
-# -------------------------------------------------------------------- login
-if [ ! -f "$S/sunshine_state.json" ] || ! grep -q '"password"' "$S/sunshine_state.json"; then
-  if [ -t 0 ]; then
-    say "Choose a login for the Sunshine web page (used to pair a TV)"
-    read -rp "   Name: " U; read -rsp "   Password: " W; echo
-    if [ -n "$U" ] && [ -n "$W" ]; then sunshine --creds "$U" "$W" >/dev/null 2>&1 && ok "login saved" || warn "not saved. Run: sunshine --creds <name> <password>"; fi
-    unset W
-  else warn "no login yet. Run: sunshine --creds <name> <password>"; fi
-else ok "Sunshine login already set"; fi
-
 say "Done"
 [ -n "$REBOOT" ] && echo "   Restart the console now: sudo reboot" || echo "   Restart EmulationStation to see the new menu entry."
 echo "   Then: RetroPie menu, Wireless display. Pairing a TV: see README.md"
+echo "   The first time you open the Sunshine web page, it asks you to create its login. This installer never asks for it."
