@@ -1,0 +1,11 @@
+[Unit]
+Description=Keep the TPA2016 amplifier settings (gain 30 dB, limiter 0.5 W, AGC off)
+After=multi-user.target
+
+[Service]
+ExecStart=/usr/local/bin/tpa2016-watch.sh
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,11 @@
+[Unit]
+Description=Regulation ventilateur Pi 5 (GPIO12)
+After=multi-user.target
+
+[Service]
+ExecStart=/usr/bin/python3 /home/pi/fan.py
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target

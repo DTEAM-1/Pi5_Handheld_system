@@ -1,0 +1,122 @@
+# Pi 5 handheld RetroPie console
+
+A home-made handheld built around a Raspberry Pi 5, in a case made of coffee sticks, popsicle sticks and recycled parts. This repository holds everything needed to rebuild it from an empty microSD card: wiring, Teensy firmware, settings, wireless display and install scripts.
+
+**No games, no BIOS files, no passwords.**
+
+![System overview](docs/images/1-system-overview.png)
+
+| | |
+|---|---|
+| Board | Raspberry Pi 5, 8 GB |
+| System | Raspberry Pi OS Lite 64-bit, Trixie (Debian 13) |
+| Graphics | Mesa from `trixie-backports`, Vulkan (V3DV) |
+| Front end | RetroPie, EmulationStation, [cygnus-blue-flames](https://github.com/DTEAM-1/cygnus-blue-flames) theme |
+| Screen | Waveshare 800 × 480, HDMI, USB touch |
+| Controls | 16 buttons and 2 analog sticks on a Teensy LC |
+| Sound | USB adapter, volume wheel, headphone jack, TPA2016 amplifier, 2 speakers |
+| Power | USB-C power bank, 10 000 mAh |
+| Size | 225 × 110 × 45 mm (8.86 × 4.33 × 1.77 in) |
+
+## Rebuild from scratch
+
+Allow a full day. Most of it is the Pi building emulators on its own.
+
+### 1. Prepare the card
+
+In Raspberry Pi Imager, choose **Raspberry Pi 5**, then **Raspberry Pi OS Lite (64-bit)**, Trixie. In the settings:
+
+- user name: **`pi`** (required, the saved settings use `/home/pi`)
+- your Wi-Fi, 5 GHz if possible
+- SSH turned on
+
+### 2. Flash the Teensy LC
+
+See [docs/HARDWARE.md](docs/HARDWARE.md#teensy-lc). If the Teensy from the console is still good, it already has its firmware.
+
+### 3. Run the steps
+
+Use the official 27 W power supply, not the power bank. Connect with SSH:
+
+```bash
+sudo apt update && sudo apt install -y git tmux
+git clone https://github.com/DTEAM-1/Pi5_Handheld_system.git
+cd Pi5_Handheld_system
+tmux new -A -s rebuild      # keeps running if SSH drops
+./install.sh next
+```
+
+Run `./install.sh next` again after each step. `./install.sh` alone shows where you are.
+
+| Step | What it does | Time |
+|---|---|---|
+| 10 | Updates, `trixie-backports`, Mesa, screen, I2C and PWM settings. **Reboot after this one** | minutes |
+| 20 | Fan, amplifier and sound | minutes |
+| 30 | RetroPie, my extra modules, theme | hours |
+| 40 | Every emulator the console had | hours |
+| 50 | My settings | minutes |
+| 60 | Wireless display | minutes |
+| 90 | Checks everything, changes nothing | seconds |
+
+Every step can be run again: `./install.sh 40` retries only what is missing. Quit EmulationStation before step 50.
+
+### 4. Finish by hand
+
+1. Type in the passwords and keys listed at the end of step 50.
+2. Copy games, BIOS files and saves back to `/home/pi/RetroPie`.
+3. Pair the TV: [docs/WIRELESS_DISPLAY.md](docs/WIRELESS_DISPLAY.md).
+4. If you want my 3.0 GHz overclock, set `OVERCLOCK=yes` in `config.env`, run `./install.sh 10` and reboot.
+
+## Keep this repository up to date
+
+`settings/` is filled by a script that runs **on the console**. Until it has run once, steps 40 and 50 have nothing of mine to restore. Run it again after any change worth keeping:
+
+```bash
+cd ~/Pi5_Handheld_system && git pull && python3 backup.py
+```
+
+It blanks passwords and keys, and leaves out games, BIOS files, saves and caches. Details and publishing: [docs/BACKUP.md](docs/BACKUP.md).
+
+## Folders
+
+| Folder | Content |
+|---|---|
+| [`docs/`](docs) | Hardware, wireless display, backup, the 7 diagrams |
+| [`firmware/`](firmware) | Teensy LC sketch |
+| [`system/`](system) | Fan and amplifier services, Wi-Fi and Sunshine settings |
+| [`scriptmodules/`](scriptmodules) | RetroPie modules that RetroPie-Setup does not include |
+| [`tools/`](tools) | `mamehotkeys.sh`: RetroArch-style hotkeys for standalone MAME |
+| [`settings/`](settings) | My settings, written by `backup.py` |
+| [`scripts/`](scripts) | The install steps |
+| `config.env` | Versions and choices, read by every step |
+
+## Not in this repository
+
+Keep a separate copy of these, for example an image of the microSD card or a USB drive:
+
+| What | Where on the console |
+|---|---|
+| Games and BIOS files | `/home/pi/RetroPie/roms`, `/home/pi/RetroPie/BIOS` |
+| Saves and save states | next to the games, and in each emulator's own folder |
+| 3DS user data | `/home/pi/.local/share/borked3ds-emu` |
+| Game pictures and videos | `media` folders next to the games |
+| My MAME build (LTO + PGO) | the `.7z` package and `install_mame_pgo.sh` |
+| Passwords and API keys | a password manager |
+
+## Diagrams
+
+### Case
+![Case, outside](docs/images/2-case-outside.png)
+![Inside the case](docs/images/3-inside-the-case.png)
+
+### Wiring
+![GPIO wiring](docs/images/4-gpio-wiring.png)
+![Audio path](docs/images/5-audio-path.png)
+![Teensy LC](docs/images/6-teensy-lc.png)
+
+### Parts
+![Parts and software](docs/images/7-parts-and-software.png)
+
+## Credits
+
+[RetroPie](https://github.com/RetroPie/RetroPie-Setup), [RetroPie-Extra](https://github.com/Exarkuniv/RetroPie-Extra), [Borked3DS-rpi](https://github.com/DTEAM-1/Borked3DS-rpi), [Color TV-Game Simulator](https://github.com/d-cglt/color-tv-game-simulator), [Sunshine](https://github.com/LizardByte/Sunshine) and [Moonlight](https://moonlight-stream.org). The Teensy sketch started from Porta Pi Ultra Controls.

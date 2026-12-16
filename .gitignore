@@ -1,0 +1,23 @@
+# Never in this repository: games, BIOS, saves, keys, passwords
+*.zip
+*.7z
+*.chd
+*.iso
+*.cue
+*.bin
+*.rom
+*.3ds
+*.cci
+*.cxi
+*.cia
+*.srm
+*.sav
+*.state*
+*.pem
+*.key
+aes_keys.txt
+amont.txt
+secours.json
+sunshine_state.json
+credentials/
+__pycache__/
