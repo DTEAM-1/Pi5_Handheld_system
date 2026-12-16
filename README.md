@@ -121,3 +121,5 @@ Keep a separate copy of these, for example an image of the microSD card or a USB
 ## Credits
 
 [RetroPie](https://github.com/RetroPie/RetroPie-Setup), [RetroPie-Extra](https://github.com/Exarkuniv/RetroPie-Extra), [Borked3DS-rpi](https://github.com/DTEAM-1/Borked3DS-rpi), [Color TV-Game Simulator](https://github.com/d-cglt/color-tv-game-simulator), [Sunshine](https://github.com/LizardByte/Sunshine) and [Moonlight](https://moonlight-stream.org). The Teensy sketch started from Porta Pi Ultra Controls.
+
+Third-party scripts keep their own licences. This repository contains no game, BIOS, firmware or console key, and no link to any.

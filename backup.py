@@ -6,10 +6,11 @@ Run it on the console, as the pi user:  python3 backup.py
 Kept:     text settings and scripts that differ from what RetroPie installs.
 Left out: games, BIOS, saves, pictures, videos, game lists, themes, caches, logs,
           and every file that RetroPie or an emulator puts back by itself.
+Illegal to share (console keys, game or firmware data): never kept.
 Removed:  passwords, keys, user names, e-mail, IP and MAC addresses, Wi-Fi names.
 The result is then searched again for all of these. Nothing is sent anywhere.
 """
-import argparse, datetime, hashlib, ipaddress, os, re, shutil, subprocess, sys, zipfile
+import argparse, datetime, hashlib, ipaddress, os, re, shutil, subprocess, sys, tempfile, zipfile
 from collections import Counter
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -57,6 +58,11 @@ TEXT_EXT = set("""cfg ini conf txt xml json sh py lua opt rmp rules service glsl
 PIC_EXT = set("png jpg jpeg gif bmp webp svg ico tga dds ttf otf".split())
 DOC = re.compile(r"(licen[cs]e|copying|readme|changelog|authors|credits|news|todo)", re.I)
 OLD = re.compile(r"(\.bak|\.avant|\.before|\.orig$|\.old$|\.rp-dist$|\.dpkg-|~$|\.sauv|\.disabled$)", re.I)
+# Encryption keys of consoles, firmware and the like: may not be shared
+LEGAL_NAME = re.compile(r"(.*(?:aes|prod|title|console|common|dev|disc|game)[ _-]?keys?\b.*|keys?\.(?:txt|ini|json)|seeddb.*|.*\.(?:keys|dkey|rap|tik)|boot9.*|otp.*|.*firmware.*)", re.I)
+LEGAL_TEXT = re.compile(r"(slot0x[0-9a-f]{2}key|master_key_[0-9a-f]{2}|header_key|titlekek|aes_kek|bis_key_|common_?key\s*=|generator\s*=\s*[0-9a-f]{32})", re.I)
+HEXKEYS = re.compile(r"^\W*[\w ]*[=: ]\s*(?:0x)?[0-9a-f]{32,64}\W*$", re.I | re.M)
+PLACEHOLDER = re.compile(r"<?\w*(?:user|name|login)\w*>?:<?\w*pass\w*>?|<?(?:your)?_?pass(?:word)?>?", re.I)
 SECRET_FILES = {"amont.txt", "secours.json"}                   # saved as an empty .example
 NEVER = re.compile(r".*(sunshine_state\.json|\.pem|\.key|\.p12|\.keys|id_rsa.*|id_ed25519.*|aes_keys\.txt|content_\w*history\w*\.(lpl|txt|json)|\.\w*_history)", re.I)
 MAX = 2 * 1024 * 1024
@@ -162,7 +168,7 @@ class Backup:
             if value.lower().startswith("anonymous"): return m.group(0)      # public FTP login
             if re.fullmatch(r"\d{1,2}", value) or name.lower().endswith("\\default"):
                 return m.group(0)
-            if not re.fullmatch(USER_ONLY, name, re.I): self.removed[value] = f"{name} in {path}"
+            if not re.fullmatch(USER_ONLY, name, re.I) and not PLACEHOLDER.fullmatch(value): self.removed[value] = f"{name} in {path}"
             self.refill.append((path, name[-60:]))
             return m.group(1) + m.group(2) + m.group(4)
 
@@ -183,8 +189,10 @@ class Backup:
         if os.path.islink(src):
             self.links.append((path, os.readlink(src))); return
         if not os.path.isfile(src): return
-        if NEVER.fullmatch(name): return self.skip(path, "private")
+        if NEVER.fullmatch(name): return self.skip(path, "play history" if "history" in name.lower() else "private")
         if path == "/etc/udev/rules.d/99-com.rules": return self.skip(path, "system file")
+        if LEGAL_NAME.fullmatch(name): return self.skip(path, "key or firmware")
+        if re.search(r"(^|[_.-])log(\.txt)?$", name, re.I): return self.skip(path, "log")
         if OLD.search(name): return self.skip(path, "old copy")
         if ext in GAME_EXT: return self.skip(path, "game or BIOS")
         if ext in SAVE_EXT: return self.skip(path, "save or database")
@@ -202,6 +210,10 @@ class Backup:
         if odd and (ext not in TEXT_EXT or odd > len(data) // 50): return self.skip(path, "binary")
         if path.startswith(f"{RP}/configs/") and self.is_stock(path, data): return self.skip(path, "installed by RetroPie")
         text = data.decode("latin-1")                        # keeps every byte as it is
+        if not path.endswith(".sh") and (LEGAL_TEXT.search(text) or len(HEXKEYS.findall(text)) > 3):
+            return self.skip(path, "key or firmware")
+        if "/roms/mame/cfg/" in path and name != "default.cfg" and "<port " not in text:
+            return self.skip(path, "written by MAME itself")     # counters and volume only, no control settings
         if name in SECRET_FILES:
             for v in re.findall(r"[\w.+@-]{8,}", text):
                 if not re.search(r"(https?|\.(net|com|org|space))$", v): self.removed[v] = path
@@ -256,18 +268,28 @@ class Backup:
             f.write("# type\tid\torigin\tdate\tcommit\n" + "\n".join(rows) + "\n")
 
         # RetroPie modules that do not come with RetroPie-Setup, only the installed ones
-        ext, mods = self.real(f"{H}/RetroPie-Setup/ext"), 0
+        ext, mods, public = self.real(f"{H}/RetroPie-Setup/ext"), 0, []
+        tmp = tempfile.mkdtemp()
+        self.run("git", "clone", "-q", "--depth", "1", "https://github.com/Exarkuniv/RetroPie-Extra.git", f"{tmp}/x")
         for repo in sorted(os.listdir(ext)) if os.path.isdir(ext) else []:
             for kind in ("emulators", "libretrocores", "ports", "supplementary"):
                 for mid in ids:
                     p = f"{H}/RetroPie-Setup/ext/{repo}/scriptmodules/{kind}/{mid}"
                     dest = os.path.join(self.out, "scriptmodules", kind)
                     if os.path.isfile(self.real(p + ".sh")):
+                        up = f"{tmp}/x/scriptmodules/{kind}/{mid}.sh"
+                        if os.path.isfile(up) and open(up, "rb").read() == open(self.real(p + ".sh"), "rb").read():
+                            public.append(f"{kind}/{mid}"); continue
                         self.add_file(p + ".sh", os.path.join(dest, mid + ".sh")); mods += 1
                         for d, _, fs in os.walk(self.real(p)):
                             for x in fs:
                                 q = os.path.join(d, x)
                                 self.add_file(q[len(self.root):], os.path.join(dest, mid, os.path.relpath(q, self.real(p))))
+
+        shutil.rmtree(tmp, ignore_errors=True)
+        with open(os.path.join(man, "retropie-extra-modules.txt"), "w") as f:
+            f.write("# Unchanged modules, taken from github.com/Exarkuniv/RetroPie-Extra by step 30\n")
+            f.writelines(x + "\n" for x in sorted(set(public)))
 
         if not self.root:
             pk = self.run("dpkg-query", "-W", "-f=${Package}\t${Version}\n")
@@ -287,7 +309,7 @@ class Backup:
                 lines.append(f"Theme: {t} {RX_UINFO.sub(r'\1', url)}")
         open(os.path.join(man, "system.txt"), "w").write("\n".join(lines) + "\n")
         open(os.path.join(man, "symlinks.tsv"), "w").write("".join(f"{a}\t{b}\n" for a, b in sorted(set(self.links))))
-        return len(rows), mods
+        return len(rows), mods, len(set(public))
 
     def reference(self):
         for p in REFERENCE:
@@ -329,7 +351,7 @@ def main():
         shutil.rmtree(os.path.join(opt.out, sub), ignore_errors=True)
     b = Backup(opt.root, opt.out, opt)
     for p, _ in PATHS: b.add(p)
-    nmod, next_ = b.manifest(); b.reference()
+    nmod, next_, npub = b.manifest(); b.reference()
     bad = b.check()
     with open(os.path.join(opt.out, "manifest", "to-refill.txt"), "w") as f:
         f.write("# Blanked on purpose. Fill these in again after a restore.\n")
@@ -340,11 +362,12 @@ def main():
     with open(log, "w") as f: f.writelines(f"{w}\t{p}\n" for w, p in sorted(b.skipped))
     zpath = os.path.join(os.path.dirname(log), "Pi5_Handheld_settings.zip")
     with zipfile.ZipFile(zpath, "w", zipfile.ZIP_DEFLATED) as z:
+        z.write(log, "handheld-backup-skipped.txt")        # for review, not part of the repository
         for d, _, fs in os.walk(opt.out):
             for x in sorted(fs): z.write(os.path.join(d, x), os.path.join("settings", os.path.relpath(os.path.join(d, x), opt.out)))
 
     print(f"\nFiles saved        : {b.copied}")
-    print(f"RetroPie packages  : {nmod} listed, {next_} extra modules copied")
+    print(f"RetroPie packages  : {nmod} listed, {next_} extra modules copied, {npub} unchanged ones left to RetroPie-Extra")
     print(f"Secrets blanked    : {len(set(b.refill))} (see settings/manifest/to-refill.txt)")
     print("Personal data      : " + (", ".join(f"{n} {w}" for w, n in b.masked.most_common()) or "none found") + (" masked" if b.masked else ""))
     print("Left out           : " + (", ".join(f"{n} {w}" for w, n in Counter(w for w, _ in b.skipped).most_common()) or "nothing"))

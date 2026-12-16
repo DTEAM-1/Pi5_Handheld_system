@@ -8,6 +8,19 @@ say "Extra modules"
 EXT="$RPS/ext/Pi5-Handheld/scriptmodules"; mkdir -p "$EXT"
 cp -R "$REPO/scriptmodules/." "$EXT/"
 [ -d "$SET/scriptmodules" ] && cp -R "$SET/scriptmodules/." "$EXT/"      # versions saved from the console
+L="$SET/manifest/retropie-extra-modules.txt"
+if [ -f "$L" ] && grep -qv '^#' "$L"; then
+  rm -rf /tmp/rpextra
+  if git clone -q --depth 1 https://github.com/Exarkuniv/RetroPie-Extra.git /tmp/rpextra; then
+    while IFS= read -r m; do
+      case "$m" in ''|'#'*) continue;; esac
+      mkdir -p "$EXT/${m%/*}"; S="/tmp/rpextra/scriptmodules/$m"
+      [ -f "$S.sh" ] && cp "$S.sh" "$EXT/$m.sh" || warn "$m is no longer in RetroPie-Extra"
+      [ -d "$S" ] && cp -R "$S" "$EXT/${m%/*}/"
+    done < "$L"
+    rm -rf /tmp/rpextra
+  else warn "RetroPie-Extra download failed, its modules will be missing"; fi
+fi
 mkdir -p "$EXT/emulators"
 curl -fsSL https://raw.githubusercontent.com/DTEAM-1/Borked3DS-rpi/master/borked3ds.sh -o /tmp/borked3ds.sh \
   && bash -n /tmp/borked3ds.sh && mv /tmp/borked3ds.sh "$EXT/emulators/borked3ds.sh" && ok "newest borked3ds.sh"

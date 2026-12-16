@@ -13,6 +13,7 @@ It keeps only what could not be found again if the console were lost: my own set
 | Never saved | Why |
 |---|---|
 | Games, BIOS files, saves | Not for a public repository |
+| Console encryption keys, firmware | Illegal to share |
 | Pictures, videos, game lists, overlays | Not for a public repository, keep a copy on a USB drive |
 | Themes | Reinstalled from GitHub |
 | Files identical to the ones RetroPie or an emulator installs | They come back by themselves |
