@@ -64,7 +64,7 @@ Every step can be run again: `./install.sh 40` retries only what is missing. Qui
 
 1. Type in the passwords and keys listed at the end of step 50.
 2. Copy games, BIOS files and saves back to `/home/pi/RetroPie`.
-3. Pair the TV: [docs/WIRELESS_DISPLAY.md](docs/WIRELESS_DISPLAY.md).
+3. Pair the TV: [wireless-display/README.md](wireless-display/README.md).
 4. If you want my 3.0 GHz overclock, set `OVERCLOCK=yes` in `config.env`, run `./install.sh 10` and reboot.
 
 ## Keep this repository up to date
@@ -81,9 +81,10 @@ It keeps only what RetroPie and GitHub cannot give back, and removes passwords a
 
 | Folder | Content |
 |---|---|
-| [`docs/`](docs) | Hardware, wireless display, backup, the 7 diagrams |
+| [`docs/`](docs) | Hardware, backup, the 7 diagrams |
 | [`firmware/`](firmware) | Teensy LC sketch |
-| [`system/`](system) | Fan and amplifier services, Wi-Fi and Sunshine settings |
+| [`system/`](system) | Fan and amplifier services, Wi-Fi setting |
+| [`wireless-display/`](wireless-display) | Wireless display for any RetroPie on Trixie: installer, menu, guide for each type of TV |
 | [`scriptmodules/`](scriptmodules) | RetroPie modules that RetroPie-Setup does not include |
 | [`tools/`](tools) | `mamehotkeys.sh`: RetroArch-style hotkeys for standalone MAME |
 | [`settings/`](settings) | My settings, written by `backup.py` |

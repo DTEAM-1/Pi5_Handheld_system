@@ -25,4 +25,4 @@ else warn "no saved package list: run backup.py on the console"; fi
 say "Wireless display"
 t "Sunshine" 'command -v sunshine' "step 60"
 t "screen capture right" 'getcap "$(readlink -f "$(command -v sunshine)")" | grep -q cap_sys_admin' "step 60"
-t "menu entry" '[ -f /home/pi/RetroPie/retropiemenu/ecran-sans-fil.sh ]' "step 50"
+t "menu entry" '[ -f /home/pi/RetroPie/retropiemenu/wireless-display.sh ]' "step 60"

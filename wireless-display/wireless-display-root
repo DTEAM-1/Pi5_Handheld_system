@@ -1,0 +1,24 @@
+#!/bin/bash
+# The few things that need root. Called by wireless-display.sh through sudo.
+PATH=/usr/sbin:/usr/bin:/sbin:/bin
+SND=/var/lib/wireless-display.alsa
+port() { [[ "$1" =~ ^HDMI-A-[0-9]$ ]] && compgen -G "/sys/class/drm/card*-$1/status" | head -1; }
+case "$1" in
+  setcap)            # Sunshine needs this to read the screen; an update removes it
+    f=$(readlink -f /usr/bin/sunshine); [ -f "$f" ] || exit 1
+    getcap "$f" | grep -q cap_sys_admin || setcap cap_sys_admin+p "$f";;
+  screen)            # screen <from> <to>
+    from=$(port "$2"); to=$(port "$3"); [ -n "$from" ] && [ -n "$to" ] && [ "$from" != "$to" ] || exit 1
+    echo detect > "$to"; sleep 1
+    [ "$(cat "$to")" = connected ] || { echo on-digital > "$to"; sleep 1; }
+    if [ "$(cat "$to")" != connected ] || [ ! -s "${to%status}modes" ]; then echo off > "$to"; echo detect > "$to"; exit 1; fi
+    echo off > "$from";;
+  touch)
+    [ "$2" = off ] && v=1 || v=0
+    for d in /sys/class/input/input*; do
+      [ -e "$d/inhibited" ] && udevadm info -q property -p "$d" | grep -q '^ID_INPUT_TOUCHSCREEN=1' && echo $v > "$d/inhibited"
+    done; exit 0;;
+  sound)             # keeps the console's volume levels
+    case "$2" in save) alsactl -f "$SND" store;; restore) [ -f "$SND" ] && { alsactl -f "$SND" restore; rm -f "$SND"; };; esac; exit 0;;
+  *) exit 1;;
+esac

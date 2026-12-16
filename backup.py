@@ -26,7 +26,7 @@ PATHS = [
     (f"{RP}/emulators/mame/plugins/traduction", False),
     (f"{H}/RetroPie/roms/mame/cfg", False),
     (f"{H}/RetroPie/retropiemenu", True),
-    (f"{H}/RetroPie/retropiemenu/ecran-sans-fil.sh", True),
+    (f"{RP}/configs/all/wireless-display.conf", False),
     (f"{H}/.asoundrc", False), (f"{H}/.asoundrc.alsa-direct", True), (f"{H}/.asoundrc.pipewire", True),
     (f"{H}/.config/sunshine", True), (f"{H}/.config/pipewire", False), (f"{H}/.config/wireplumber", False),
     (f"{H}/.config/borked3ds-emu", True), (f"{H}/.config/ppsspp", False),
