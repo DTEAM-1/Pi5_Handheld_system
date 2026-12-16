@@ -64,8 +64,45 @@ Every step can be run again: `./install.sh 40` retries only what is missing. Qui
 
 1. Type in the passwords and keys listed at the end of step 50.
 2. Copy games, BIOS files and saves back to `/home/pi/RetroPie`.
-3. Pair the TV: [wireless-display/README.md](wireless-display/README.md).
+3. Pair the TV: [Wireless display](#wireless-display).
 4. If you want my 3.0 GHz overclock, set `OVERCLOCK=yes` in `config.env`, run `./install.sh 10` and reboot.
+
+## Wireless display
+
+<img src="wireless-display/wireless-display.png" width="120" align="right" alt="TV icon">
+
+Play on a TV over Wi-Fi, picture and sound, with no cable and no extra hardware on the console. Sunshine runs on the Pi and Moonlight on the TV. Nothing runs while it is off.
+
+It works on its own, so it can be added to another RetroPie console on 64-bit Trixie. From SSH, without `sudo`:
+
+```bash
+git clone https://github.com/DTEAM-1/Pi5_Handheld_system.git
+bash Pi5_Handheld_system/wireless-display/install.sh
+```
+
+Restart the console, then open the RetroPie menu and choose **Wireless display**:
+
+| Menu line | Picture | Sound |
+|---|---|---|
+| Console screen only (streaming off) | console | console |
+| Console screen + TV | both | TV |
+| TV only (console screen off) | TV | TV |
+
+The menu also shows the console's address, the steps to connect a TV, and a log for troubleshooting.
+
+**Connect a TV, once:**
+
+1. Install Moonlight on the TV: from the app store on Google TV, Android TV, Fire TV and Apple TV. LG and Samsung need an unofficial app. For other TVs, plug in a streaming stick.
+2. On the console, choose **Console screen + TV**.
+3. On the TV, open Moonlight and pick the console. It shows a 4-digit PIN.
+4. On a phone or computer, open `https://<console address>:47990`, log in and type the PIN.
+5. In Moonlight, start **Desktop**.
+
+Some emulators (3DS, Dreamcast, PSP, GameCube and others) start their own X session. The picture stops when they open: reconnect once in Moonlight.
+
+The wireless display scripts never ask for, read or store a password. To take it out, from the repository folder: `bash wireless-display/install.sh remove`.
+
+Full guide, with each type of TV, Moonlight settings and troubleshooting: [wireless-display/README.md](wireless-display/README.md).
 
 ## Keep this repository up to date
 
