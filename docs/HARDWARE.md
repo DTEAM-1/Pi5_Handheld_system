@@ -1,6 +1,6 @@
 # Hardware
 
-The [seven diagrams](images) show everything below as pictures. Parts list: [sheet 7](images/7-parts-and-software.png).
+The [eight diagrams](images) show everything below as pictures. Parts list: [sheet 7](images/7-parts-and-software.png).
 
 ## GPIO header
 
@@ -15,7 +15,7 @@ The [seven diagrams](images) show everything below as pictures. Parts list: [she
 | 14 | Amplifier GND | Ground (any free ground pin works) |
 | 32 | Fan, blue | PWM, GPIO12 |
 
-The fan's yellow wire is not used. Never connect it to 5 V.
+The fan's yellow wire is **not connected**. It only reports the speed. Cover its end with tape.
 
 The fan is the one from the official Active Cooler. It is on the header because the FAN connector of this Pi is broken. With a good connector, plug it there instead and turn `fan.service` off.
 
@@ -51,6 +51,19 @@ Each button connects its pin to ground. Linux numbers buttons from 0, so Linux b
 | 5, 6 | L3, R3 | 14, 15 |
 | 18, 19 | Right stick X, Y | axes 0, 1 |
 | 22, 23 | Left stick X, Y | axes 2, 3 |
+
+### Button boards
+
+The buttons sit on small pieces of perforated board, cut to size and screwed to the front. [Sheet 8](images/8-gamepad-boards.png) shows them from the solder side, wire by wire.
+
+- On each board, one leg of every button is joined to the others: that is the ground. One ground wire per board goes to the Teensy.
+- One signal wire per button, on the opposite corner from the ground leg.
+- Each stick has four wires: 3.3 V, ground and two axes. Never 5 V.
+- L3 and R3 are separate small buttons, because these sticks do not click.
+
+The shapes are typical, not exact. The idea came partly from the [Portaberry Pi Ultra build log](https://imgur.com/a/portaberry-pi-ultra-build-log-rev-2-control-date-1-13-2017-0SBGt), whose photos show the same kind of wiring.
+
+### Firmware
 
 To flash it:
 

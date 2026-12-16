@@ -118,7 +118,7 @@ It keeps only what RetroPie and GitHub cannot give back, and removes passwords a
 
 | Folder | Content |
 |---|---|
-| [`docs/`](docs) | Hardware, backup, the 7 diagrams, photos |
+| [`docs/`](docs) | Hardware, backup, the 8 diagrams, photos |
 | [`firmware/`](firmware) | Teensy LC sketch |
 | [`system/`](system) | Fan and amplifier services, Wi-Fi setting |
 | [`wireless-display/`](wireless-display) | Wireless display for any RetroPie on Trixie: installer, menu, guide for each type of TV |
@@ -152,12 +152,13 @@ Keep a separate copy of these, for example an image of the microSD card or a USB
 ![GPIO wiring](docs/images/4-gpio-wiring.png)
 ![Audio path](docs/images/5-audio-path.png)
 ![Teensy LC](docs/images/6-teensy-lc.png)
+![Gamepad boards, solder side](docs/images/8-gamepad-boards.png)
 
 ### Parts
 ![Parts and software](docs/images/7-parts-and-software.png)
 
 ## Credits
 
-[RetroPie](https://github.com/RetroPie/RetroPie-Setup), [RetroPie-Extra](https://github.com/Exarkuniv/RetroPie-Extra), [Borked3DS-rpi](https://github.com/DTEAM-1/Borked3DS-rpi), [Color TV-Game Simulator](https://github.com/d-cglt/color-tv-game-simulator), [Sunshine](https://github.com/LizardByte/Sunshine) and [Moonlight](https://moonlight-stream.org). The Teensy sketch started from Porta Pi Ultra Controls.
+[RetroPie](https://github.com/RetroPie/RetroPie-Setup), [RetroPie-Extra](https://github.com/Exarkuniv/RetroPie-Extra), [Borked3DS-rpi](https://github.com/DTEAM-1/Borked3DS-rpi), [Color TV-Game Simulator](https://github.com/d-cglt/color-tv-game-simulator), [Sunshine](https://github.com/LizardByte/Sunshine) and [Moonlight](https://moonlight-stream.org). The Teensy sketch started from Porta Pi Ultra Controls. The cut button boards were inspired by the [Portaberry Pi Ultra build log](https://imgur.com/a/portaberry-pi-ultra-build-log-rev-2-control-date-1-13-2017-0SBGt).
 
 Third-party scripts keep their own licences. This repository contains no game, BIOS, firmware or console key, and no link to any.
