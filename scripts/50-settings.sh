@@ -24,6 +24,15 @@ put /usr/local root:root
 sudo chown -R pi:pi "$OLD"
 
 say "Adjusting to this machine"
+# The saved settings may use the theme under another folder name
+ES=/opt/retropie/configs/all/emulationstation
+TS=$(sed -n 's/.*name="ThemeSet" value="\([^"]*\)".*/\1/p' "$ES/es_settings.cfg" 2>/dev/null | head -1)
+if [ -n "$TS" ] && [ ! -d "/etc/emulationstation/themes/$TS" ] && [ ! -d "$ES/themes/$TS" ]; then
+  case "$TS" in
+    cygnus-blue-flames*) git clone --depth 1 "$THEME_REPO" "$ES/themes/$TS" && ok "theme: $TS" || warn "theme download failed: $TS";;
+    *) warn "theme $TS is not installed: RetroPie-Setup, configuration, esthemes";;
+  esac
+fi
 if N=$(dac_card); then
   for f in "$HOME_PI/.asoundrc" "$HOME_PI/.asoundrc.alsa-direct"; do
     [ -f "$f" ] || continue

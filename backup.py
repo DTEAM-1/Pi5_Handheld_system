@@ -48,6 +48,7 @@ SKIP_DIRS = {"cache", "shadercache", "shader_cache", "shaders", "shaders_glsl", 
              "snapshots", "thumbnails", "downloads", "downloaded_media", "downloaded_images", "media",
              "database", "assets", "cores", "cheats", "playlists", "covers", "textures", "credentials",
              "bios", "keys", "__pycache__", ".git"}
+THEMES = f"{RP}/configs/all/emulationstation/themes"          # comes back from GitHub
 OVERLAY_DIRS = {"overlay", "overlays", "borders"}
 LIST_DIRS = {"gamelists", "collections"}
 GAME_EXT = set("""zip 7z chd iso bin cue img rom nds 3ds cci cxi cia app gba gbc gb nes sfc smc n64 z64 v64 md gen
@@ -59,7 +60,7 @@ TEXT_EXT = set("""cfg ini conf txt xml json sh py lua opt rmp rules service glsl
 PIC_EXT = {"png", "jpg", "jpeg", "svg"}
 OLD = re.compile(r"(\.bak|\.avant|\.before|\.orig$|\.old$|\.rp-dist$|\.dpkg-|~$|\.sauv|\.disabled$)", re.I)
 SECRET_FILES = {"amont.txt", "secours.json"}                   # saved as an empty .example
-NEVER = re.compile(r".*(sunshine_state\.json|\.pem|\.key|\.p12|\.keys|id_rsa.*|id_ed25519.*|aes_keys\.txt|history.*)", re.I)
+NEVER = re.compile(r".*(sunshine_state\.json|\.pem|\.key|\.p12|\.keys|id_rsa.*|id_ed25519.*|aes_keys\.txt|content_\w*history\w*\.(lpl|txt|json)|\.\w*_history)", re.I)
 MAX = 2 * 1024 * 1024
 
 WORD = r"password|(?:scraper|login|user|ss)_?pass|creds|credentials|passwd|passphrase|token|secret|api_?key|private_?key|auth_?key"
@@ -82,7 +83,7 @@ class Backup:
     def __init__(self, root, out, opt):
         self.root, self.out, self.opt = root.rstrip("/"), out, opt
         self.rootfs = os.path.join(out, "rootfs")
-        self.removed, self.refill, self.skipped = set(), [], []
+        self.removed, self.refill, self.skipped = {}, [], []    # removed: value -> where it was
         self.copied, self.emails, self.links = 0, set(), []
         self.done = set()
 
@@ -97,9 +98,10 @@ class Backup:
             name = re.sub(r"[\s=:\"';#<>]+", " ", key).strip()
             if not value or value.lower() in ("true", "false", "yes", "no", "nul", "null", "none", "disabled"):
                 return m.group(0)
+            if value.lower().startswith("anonymous"): return m.group(0)      # public FTP login
             if re.fullmatch(r"\d{1,2}", value) or name.lower().endswith("\\default"):
                 return m.group(0)
-            if not re.fullmatch(USER_ONLY, name, re.I): self.removed.add(value)
+            if not re.fullmatch(USER_ONLY, name, re.I): self.removed[value] = f"{name} in {path}"
             self.refill.append((path, name[-60:]))
             return m.group(1) + m.group(2) + m.group(4)
 
@@ -137,9 +139,9 @@ class Backup:
         text = data.decode("latin-1")                        # keeps every byte as it is
         if name in SECRET_FILES:
             for v in re.findall(r"[\w.+@-]{8,}", text):
-                if not re.search(r"(https?|\.(net|com|org|space))$", v): self.removed.add(v)
+                if not re.search(r"(https?|\.(net|com|org|space))$", v): self.removed[v] = path
             text = re.sub(r"(:\s*\")[^\"]*(\")", r"\1\2", text) if ext == "json" else RX_URL.sub(r"\1", text)
-            self.removed -= set(re.findall(r"[\w.+@-]{8,}", text))
+            for v in re.findall(r"[\w.+@-]{8,}", text): self.removed.pop(v, None)
             self.refill.append((path, "whole file, see the .example next to it"))
             return self.write(dest + ".example", text.encode("latin-1"), src)
         text = self.scrub(text, path)
@@ -162,6 +164,7 @@ class Backup:
                 # in configs/ itself, folders such as gc or wii are systems, not caches
                 full, low = os.path.join(rel, s), s.lower()
                 if os.path.islink(self.real(full)): self.links.append((full, os.readlink(self.real(full))))
+                elif full == THEMES: self.skip(full + "/", "theme")
                 elif low in SKIP_DIRS and rel != f"{RP}/configs": self.skip(full + "/", "cache, save or media folder")
                 elif low in OVERLAY_DIRS and not self.opt.overlays: self.skip(full + "/", "overlay pictures")
                 elif low in LIST_DIRS and not self.opt.gamelists: self.skip(full + "/", "game list")
@@ -244,8 +247,9 @@ class Backup:
             for f in fs:
                 p = os.path.join(d, f)
                 t = open(p, encoding="latin-1").read()
-                if KNOWN.search(t) or any(v in t for v in values): bad.append(p)
-        for p in bad: os.remove(p)
+                why = "looks like a key" if KNOWN.search(t) else next((f"same value as {self.removed[v]}" for v in values if v in t), "")
+                if why: bad.append((p, why))
+        for p, _ in bad: os.remove(p)
         return bad
 
 
@@ -286,8 +290,21 @@ def main():
     for e, p in sorted(b.emails)[:10]: print(f"E-mail address kept: {e} in {p}")
     if bad:
         print("\nREMOVED: these files still held a password or key, so they were not kept:")
-        print("\n".join("  " + p for p in bad))
-    print(f"\nArchive            : {zpath}")
+        print("\n".join(f"  {p[len(opt.out):]}\n      {why}" for p, why in bad))
+    n, size = Counter(), Counter()
+    for d, _, fs in os.walk(b.rootfs):
+        g = "/".join(d[len(b.rootfs):].split("/")[:7])
+        n[g] += len(fs); size[g] += sum(os.path.getsize(os.path.join(d, x)) for x in fs)
+    print("\nLargest folders    :  files       KB")
+    for g, c in (x for x in n.most_common(15) if x[1]): print(f"  {c:24d} {size[g] // 1024:8d}  {g}")
+    priv = [p for w, p in b.skipped if w == "private"]
+    if priv:
+        print("Left out as private:")
+        for g, c in Counter(os.path.dirname(p) for p in priv).most_common(5):
+            print(f"  {c:5d}  {g}  (for example {next(os.path.basename(p) for p in priv if os.path.dirname(p) == g)})")
+    print("Blanked            :")
+    for p, k in sorted(set(b.refill)): print(f"  {k}  in {p}")
+    print(f"\nArchive            : {zpath} ({os.path.getsize(zpath) / 1048576:.1f} MB)")
     print("DONE. Look through settings/ before you publish it: the repository is public.")
 
 
