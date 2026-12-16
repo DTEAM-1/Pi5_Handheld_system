@@ -1,17 +1,15 @@
 #!/usr/bin/env python3
-"""Copy this console's settings into settings/, ready for GitHub.
+"""Copy into settings/ what could not be recovered if this console were lost.
 
-Run it on the console, as the pi user:
-    python3 backup.py                 settings only
-    python3 backup.py --gamelists     also game lists and collections (they show
-                                      the names of your games publicly)
-    python3 backup.py --overlays      also RetroArch overlay pictures
+Run it on the console, as the pi user:  python3 backup.py
 
-Left out every time: games, BIOS, saves, save states, caches, logs.
-Passwords, tokens and API keys are blanked, then the result is searched again
-for every value that was removed. Nothing is sent anywhere.
+Kept:     text settings and scripts that differ from what RetroPie installs.
+Left out: games, BIOS, saves, pictures, videos, game lists, themes, caches, logs,
+          and every file that RetroPie or an emulator puts back by itself.
+Removed:  passwords, keys, user names, e-mail, IP and MAC addresses, Wi-Fi names.
+The result is then searched again for all of these. Nothing is sent anywhere.
 """
-import argparse, datetime, os, re, shutil, subprocess, sys, zipfile
+import argparse, datetime, hashlib, ipaddress, os, re, shutil, subprocess, sys, zipfile
 from collections import Counter
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -21,6 +19,7 @@ RP = "/opt/retropie"
 # (path, required). A required path that is missing is reported at the end.
 PATHS = [
     (f"{RP}/configs", True),
+    (f"{RP}/configs/all/emulationstation/gamelists/retropie/gamelist.xml", False),   # names in the RetroPie menu
     ("/etc/emulationstation/es_systems.cfg", True),
     (f"{RP}/supplementary/emulationstation/scripts/configscripts/mamehotkeys.sh", False),
     (f"{RP}/emulators/mame/plugins/traduction", False),
@@ -47,24 +46,23 @@ SKIP_DIRS = {"cache", "shadercache", "shader_cache", "shaders", "shaders_glsl", 
              "saves", "savestates", "states", "statesaves", "sta", "nvram", "nvram_safe", "screenshots",
              "snapshots", "thumbnails", "downloads", "downloaded_media", "downloaded_images", "media",
              "database", "assets", "cores", "cheats", "playlists", "covers", "textures", "credentials",
-             "bios", "keys", "__pycache__", ".git"}
-THEMES = f"{RP}/configs/all/emulationstation/themes"          # comes back from GitHub
-OVERLAY_DIRS = {"overlay", "overlays", "borders"}
-LIST_DIRS = {"gamelists", "collections"}
+             "bios", "keys", "themes", "icons", "images", "videos", "manuals", "marquees", "boxart", "fonts", "docs", "doc",
+             "overlay", "overlays", "borders", "gamelists", "collections", "__pycache__", ".git"}
 GAME_EXT = set("""zip 7z chd iso bin cue img rom nds 3ds cci cxi cia app gba gbc gb nes sfc smc n64 z64 v64 md gen
  sms gg pce ngp ngc ws wsc a26 a52 a78 lnx col int vec adf hdf lha ipf dsk tap tzx t64 d64 crt prg gcm wbfs rvz wad
- cso pbp elf 3dsx axf mgw ctg""".split())
+ cso pbp elf 3dsx axf mgw ctg pk3 pk4 pak grp rff lmp wmv mp4 avi mkv webm mp3 ogg wav flac pdf cbz""".split())
 SAVE_EXT = set("srm sav state sta eep fla mpk mcr mcd rtc nv hi dat db sqlite lpl inp".split())
 TEXT_EXT = set("""cfg ini conf txt xml json sh py lua opt rmp rules service glslp slangp cgp properties
- yml yaml toml csv list map vdf js css""".split())
-PIC_EXT = {"png", "jpg", "jpeg", "svg"}
+ yml yaml toml csv list map vdf uae rc keymap mapper vkm vjm gptk layout desktop example alsa-direct pipewire""".split())
+PIC_EXT = set("png jpg jpeg gif bmp webp svg ico tga dds ttf otf".split())
+DOC = re.compile(r"(licen[cs]e|copying|readme|changelog|authors|credits|news|todo)", re.I)
 OLD = re.compile(r"(\.bak|\.avant|\.before|\.orig$|\.old$|\.rp-dist$|\.dpkg-|~$|\.sauv|\.disabled$)", re.I)
 SECRET_FILES = {"amont.txt", "secours.json"}                   # saved as an empty .example
 NEVER = re.compile(r".*(sunshine_state\.json|\.pem|\.key|\.p12|\.keys|id_rsa.*|id_ed25519.*|aes_keys\.txt|content_\w*history\w*\.(lpl|txt|json)|\.\w*_history)", re.I)
 MAX = 2 * 1024 * 1024
 
 WORD = r"password|(?:scraper|login|user|ss)_?pass|creds|credentials|passwd|passphrase|token|secret|api_?key|private_?key|auth_?key"
-USER = r"cheevos_username|screenscraper\w*user\w*|scraper\w*user\w*|\bssid"
+USER = r"user_?name|nick_?name|screenscraper\w*user\w*|scraper\w*user\w*|\bssid|e_?mail|mac_?addr\w*|latitude|longitude|birth\w*"
 USER_ONLY = rf"(?:(?!{WORD}).)*"      # a user name is blanked, but too common a word to search for
 KEY = rf"[\w.\-/ ]*(?:{WORD}|{USER})[\w.\-]*"
 RX_CFG = re.compile(rf"^([ \t;#]*(?:{KEY})[ \t]*=[ \t]*)(\"?)([^\"\r\n]*)(\"?)(?=\r?$)", re.I | re.M)
@@ -76,6 +74,8 @@ RX_CODE = re.compile(rf"((?:{WORD})\w*\s*[=:]\s*)([\"'])([^\"'$\s{{}}]{{8,}})([\
 RX_URL = re.compile(r"([?&](?:key|api_?key|token|pass|password|devpassword|sspassword|ssid|devid)=)()([^&\s\"'<>]+)()", re.I)
 RX_UINFO = re.compile(r"(://[^/\s:@\"']+:)()([^@/\s\"'$]+)()(?=@)")
 KNOWN = re.compile(r"(ghp_\w{20,}|github_pat_\w{20,}|sk-[\w-]{20,}|AIza[\w-]{30,}|-----BEGIN [A-Z ]*PRIVATE KEY)")
+IPV4 = re.compile(r"(?<![\d.])(?:\d{1,3}\.){3}\d{1,3}(?!\.?\d)")
+MAC = re.compile(r"(?<![0-9A-Fa-f:])(?:[0-9A-Fa-f]{2}:){5}[0-9A-Fa-f]{2}(?![0-9A-Fa-f:])")
 EMAIL = re.compile(r"[\w.+-]+@[\w-]+\.[a-z]{2,}(?:\.[a-z]{2,})?", re.I)
 
 
@@ -84,8 +84,69 @@ class Backup:
         self.root, self.out, self.opt = root.rstrip("/"), out, opt
         self.rootfs = os.path.join(out, "rootfs")
         self.removed, self.refill, self.skipped = {}, [], []    # removed: value -> where it was
-        self.copied, self.emails, self.links = 0, set(), []
-        self.done = set()
+        self.copied, self.links, self.masked = 0, [], Counter()
+        self.done, self.stock = set(), None
+        self.my_ips = set(IPV4.findall(self.run("hostname", "-I")))
+        # Wi-Fi names known to this console
+        self.wifi = {self.run("iwgetid", "-r").strip()}
+        for l in self.run("nmcli", "-t", "-f", "TYPE,UUID", "connection", "show").splitlines():
+            if "wireless" in l:
+                self.wifi.add(self.run("nmcli", "-g", "802-11-wireless.ssid", "connection", "show", l.split(":")[-1]).strip())
+        self.wifi |= set(self.opt.wifi or [])
+        self.wifi = {w for w in self.wifi if len(w) >= 4 and w.lower() not in ("preconfigured", "wifi", "wlan0", "retropie")}
+
+    # ------------------------------------------------- files RetroPie installs
+    def is_stock(self, path, data):
+        """True when the same file is installed by RetroPie or by an emulator."""
+        dist = self.real(path) + ".rp-dist"
+        if os.path.isfile(dist) and open(dist, "rb").read() == data: return True
+        if self.stock is None:
+            self.stock = {}
+            for base in (f"{RP}/emulators", f"{RP}/libretrocores", f"{RP}/ports", f"{RP}/supplementary",
+                         f"{H}/RetroPie-Setup/scriptmodules", "/etc/skel"):
+                for d, dirs, fs in os.walk(self.real(base)):
+                    dirs[:] = [x for x in dirs if x not in (".git", "traduction")]
+                    for f in fs:
+                        p = os.path.join(d, f)
+                        if not os.path.islink(p) and os.path.isfile(p) and os.path.getsize(p) <= MAX:
+                            self.stock.setdefault(os.path.getsize(p), []).append(p)
+        same = self.stock.get(len(data), [])
+        for i, x in enumerate(same):
+            if isinstance(x, str):
+                try: same[i] = hashlib.sha1(open(x, "rb").read()).digest()
+                except OSError: same[i] = b""
+        return hashlib.sha1(data).digest() in same
+
+    # ------------------------------------------------------------ personal data
+    def mask(self, text, path):
+        def ip(m):
+            try: a = ipaddress.ip_address(m.group(0))
+            except ValueError: return m.group(0)
+            if a.is_loopback or a.is_unspecified or a.is_multicast or a.is_reserved or m.group(0).startswith(("0.", "255.")) \
+                    or m.group(0) in ("8.8.8.8", "8.8.4.4", "1.1.1.1"): return m.group(0)
+            if not a.is_private and m.start() and m.string[m.start() - 1].isalpha(): return m.group(0)     # v1.2.3.4
+            self.masked["IP address"] += 1
+            if m.group(0) in self.my_ips or "sunshine" in path or "ecran-sans-fil" in path: return "__PI_IP__"
+            self.refill.append((path, "an IP address, look for __IP__"))
+            return "__IP__"
+
+        def mail(m):
+            if m.group(0).lower().startswith(("git@", "anonymous")) or "mymail@" in m.group(0): return m.group(0)
+            self.masked["e-mail address"] += 1
+            return "__EMAIL__"
+
+        def mac(m):
+            if set(m.group(0)) <= set("0:") or m.group(0).lower() == "ff:ff:ff:ff:ff:ff": return m.group(0)
+            self.masked["MAC address"] += 1
+            self.refill.append((path, "a MAC address, look for __MAC__"))
+            return "__MAC__"
+
+        text = MAC.sub(mac, IPV4.sub(ip, text))
+        if "/scriptmodules/" not in path: text = EMAIL.sub(mail, text)      # there: authors, already public
+        for w in self.wifi:
+            if w in text:
+                self.masked["Wi-Fi name"] += text.count(w); text = text.replace(w, "__WIFI__")
+        return text
 
     def real(self, p): return self.root + p
 
@@ -109,7 +170,7 @@ class Backup:
         if path.endswith((".yml", ".yaml")): rules.append(RX_YAML)
         for rx in rules + [RX_URL, RX_UINFO]:
             text = rx.sub(blank, text)
-        return text
+        return self.mask(text, path)
 
     def skip(self, path, why): self.skipped.append((why, path))
 
@@ -127,15 +188,19 @@ class Backup:
         if OLD.search(name): return self.skip(path, "old copy")
         if ext in GAME_EXT: return self.skip(path, "game or BIOS")
         if ext in SAVE_EXT: return self.skip(path, "save or database")
-        if name == "gamelist.xml" and not self.opt.gamelists and "retropiemenu" not in path:
-            return self.skip(path, "game list")
+        listed = any(p == path for p, _ in PATHS) or dest
+        if name == "gamelist.xml" and not listed: return self.skip(path, "game list")
+        if ext in PIC_EXT: return self.skip(path, "picture")
+        if DOC.match(name) and not listed: return self.skip(path, "documentation")
+        if ext and ext not in TEXT_EXT and not listed: return self.skip(path, "not a settings file")
+        if os.path.getsize(src) == 0: return self.skip(path, "empty")
         if os.path.getsize(src) > MAX: return self.skip(path, "larger than 2 MB")
         try: data = open(src, "rb").read()
         except PermissionError: return self.skip(path, "not readable")
         dest = dest or self.rootfs + path
-        if ext in PIC_EXT and ext != "svg":
-            return self.write(dest, data, src)
-        if b"\0" in data and ext not in TEXT_EXT: return self.skip(path, "binary")
+        odd = sum(c < 9 or 13 < c < 32 for c in data)
+        if odd and (ext not in TEXT_EXT or odd > len(data) // 50): return self.skip(path, "binary")
+        if path.startswith(f"{RP}/configs/") and self.is_stock(path, data): return self.skip(path, "installed by RetroPie")
         text = data.decode("latin-1")                        # keeps every byte as it is
         if name in SECRET_FILES:
             for v in re.findall(r"[\w.+@-]{8,}", text):
@@ -145,7 +210,6 @@ class Backup:
             self.refill.append((path, "whole file, see the .example next to it"))
             return self.write(dest + ".example", text.encode("latin-1"), src)
         text = self.scrub(text, path)
-        self.emails.update((e, path) for e in EMAIL.findall(text) if not path.endswith((".sh", ".py", ".lua")))
         self.write(dest, text.encode("latin-1"), src)
 
     def write(self, dest, data, src):
@@ -164,10 +228,7 @@ class Backup:
                 # in configs/ itself, folders such as gc or wii are systems, not caches
                 full, low = os.path.join(rel, s), s.lower()
                 if os.path.islink(self.real(full)): self.links.append((full, os.readlink(self.real(full))))
-                elif full == THEMES: self.skip(full + "/", "theme")
-                elif low in SKIP_DIRS and rel != f"{RP}/configs": self.skip(full + "/", "cache, save or media folder")
-                elif low in OVERLAY_DIRS and not self.opt.overlays: self.skip(full + "/", "overlay pictures")
-                elif low in LIST_DIRS and not self.opt.gamelists: self.skip(full + "/", "game list")
+                elif low in SKIP_DIRS and rel != f"{RP}/configs": self.skip(full + "/", "cache, save, picture or list folder")
                 else: keep.append(s)
             dirs[:] = keep
             for f in sorted(files): self.add_file(os.path.join(rel, f))
@@ -247,7 +308,9 @@ class Backup:
             for f in fs:
                 p = os.path.join(d, f)
                 t = open(p, encoding="latin-1").read()
-                why = "looks like a key" if KNOWN.search(t) else next((f"same value as {self.removed[v]}" for v in values if v in t), "")
+                left = re.findall(r"(?<![\d.])(?:192\.168|10\.\d+|172\.(?:1[6-9]|2\d|3[01]))\.\d{1,3}\.\d{1,3}(?![\d.])", t)
+                left += [w for w in self.wifi if w in t]
+                why = f"still holds personal data ({len(left)} places)" if left else "looks like a key" if KNOWN.search(t) else next((f"same value as {self.removed[v]}" for v in values if v in t), "")
                 if why: bad.append((p, why))
         for p, _ in bad: os.remove(p)
         return bad
@@ -255,7 +318,7 @@ class Backup:
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("--gamelists", action="store_true"); ap.add_argument("--overlays", action="store_true")
+    ap.add_argument("--wifi", action="append", metavar="NAME", help="one more Wi-Fi name to remove")
     ap.add_argument("--root", default="", help=argparse.SUPPRESS)
     ap.add_argument("--out", default=os.path.join(HERE, "settings"), help=argparse.SUPPRESS)
     opt = ap.parse_args()
@@ -283,11 +346,11 @@ def main():
     print(f"\nFiles saved        : {b.copied}")
     print(f"RetroPie packages  : {nmod} listed, {next_} extra modules copied")
     print(f"Secrets blanked    : {len(set(b.refill))} (see settings/manifest/to-refill.txt)")
+    print("Personal data      : " + (", ".join(f"{n} {w}" for w, n in b.masked.most_common()) or "none found") + (" masked" if b.masked else ""))
     print("Left out           : " + (", ".join(f"{n} {w}" for w, n in Counter(w for w, _ in b.skipped).most_common()) or "nothing"))
     print(f"Full list          : {log}")
     for p, req in PATHS:
         if req and not os.path.lexists(opt.root + p): print(f"MISSING            : {p}")
-    for e, p in sorted(b.emails)[:10]: print(f"E-mail address kept: {e} in {p}")
     if bad:
         print("\nREMOVED: these files still held a password or key, so they were not kept:")
         print("\n".join(f"  {p[len(opt.out):]}\n      {why}" for p, why in bad))
@@ -296,7 +359,7 @@ def main():
         g = "/".join(d[len(b.rootfs):].split("/")[:7])
         n[g] += len(fs); size[g] += sum(os.path.getsize(os.path.join(d, x)) for x in fs)
     print("\nLargest folders    :  files       KB")
-    for g, c in (x for x in n.most_common(15) if x[1]): print(f"  {c:24d} {size[g] // 1024:8d}  {g}")
+    for g, c in (x for x in n.most_common(25) if x[1]): print(f"  {c:24d} {size[g] // 1024:8d}  {g}")
     priv = [p for w, p in b.skipped if w == "private"]
     if priv:
         print("Left out as private:")

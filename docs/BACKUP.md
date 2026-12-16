@@ -8,10 +8,23 @@ cd ~
 cd Pi5_Handheld_system && git pull && python3 backup.py
 ```
 
-| Option | Adds |
+It keeps only what could not be found again if the console were lost: my own settings and scripts. Everything else comes back from RetroPie or GitHub.
+
+| Never saved | Why |
 |---|---|
-| `--gamelists` | Game lists, favourites and collections. They show the names of your games publicly |
-| `--overlays` | RetroArch overlay pictures |
+| Games, BIOS files, saves | Not for a public repository |
+| Pictures, videos, game lists, overlays | Not for a public repository, keep a copy on a USB drive |
+| Themes | Reinstalled from GitHub |
+| Files identical to the ones RetroPie or an emulator installs | They come back by themselves |
+| Caches, logs, documentation | Not needed |
+
+| Removed from the saved files | Replaced by |
+|---|---|
+| Passwords, keys, user names | nothing (listed in `to-refill.txt`) |
+| IP addresses | `__PI_IP__` (filled in again by step 50) or `__IP__` |
+| MAC addresses, e-mail addresses, Wi-Fi names | `__MAC__`, `__EMAIL__`, `__WIFI__` |
+
+To remove one more Wi-Fi name: `python3 backup.py --wifi "Name"`.
 
 ## What it writes
 
@@ -26,7 +39,7 @@ It also leaves two files outside the repository: `~/Pi5_Handheld_settings.zip`, 
 
 ## Before publishing
 
-**This repository is public.** The script blanks passwords, tokens and keys, then searches the result for every value it removed. It cannot recognise everything, so read through the changes:
+**This repository is public.** The script removes passwords, keys and personal data, then searches the result for all of it again. It cannot recognise everything, so read through the changes:
 
 ```bash
 git add -A settings && git diff --cached --stat

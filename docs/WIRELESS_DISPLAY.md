@@ -1,6 +1,6 @@
 # Wireless display
 
-Plays the console on a TV over Wi-Fi. Sunshine runs on the Pi, Moonlight on the TV (here a Sony Bravia with Google TV).
+Plays the console on a TV over Wi-Fi. Sunshine runs on the Pi, Moonlight on the TV (tested on Google TV).
 
 In EmulationStation: **RetroPie** menu, **ecran-sans-fil**.
 

@@ -41,6 +41,9 @@ if N=$(dac_card); then
   [ -e "$HOME_PI/.asoundrc" ] || { [ -f "$HOME_PI/.asoundrc.alsa-direct" ] && cp "$HOME_PI/.asoundrc.alsa-direct" "$HOME_PI/.asoundrc"; }
 else warn "USB audio adapter not found, sound card number not checked"; fi
 IP=$(hostname -I | awk '{print $1}')
+if [ -n "$IP" ]; then       # addresses are not stored in the repository
+  (cd "$SRC" && grep -rlZ __PI_IP__ . 2>/dev/null) | while IFS= read -r -d '' f; do sudo sed -i "s/__PI_IP__/$IP/g" "/${f#./}"; done
+fi
 F="$HOME_PI/.config/sunshine/sunshine.conf"
 [ -f "$F" ] && [ -n "$IP" ] && sed -i -E "s#^(csrf_allowed_origins *= *).*#\1https://$IP:47990#" "$F" && ok "Sunshine: $IP"
 

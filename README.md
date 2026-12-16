@@ -2,7 +2,7 @@
 
 A home-made handheld built around a Raspberry Pi 5, in a case made of coffee sticks, popsicle sticks and recycled parts. This repository holds everything needed to rebuild it from an empty microSD card: wiring, Teensy firmware, settings, wireless display and install scripts.
 
-**No games, no BIOS files, no passwords.**
+**No games, no BIOS files, no game pictures, no passwords, no personal data.**
 
 ![System overview](docs/images/1-system-overview.png)
 
@@ -75,7 +75,7 @@ Every step can be run again: `./install.sh 40` retries only what is missing. Qui
 cd ~/Pi5_Handheld_system && git pull && python3 backup.py
 ```
 
-It blanks passwords and keys, and leaves out games, BIOS files, saves and caches. Details and publishing: [docs/BACKUP.md](docs/BACKUP.md).
+It keeps only what RetroPie and GitHub cannot give back, and removes passwords and personal data. Details and publishing: [docs/BACKUP.md](docs/BACKUP.md).
 
 ## Folders
 
@@ -99,7 +99,8 @@ Keep a separate copy of these, for example an image of the microSD card or a USB
 | Games and BIOS files | `/home/pi/RetroPie/roms`, `/home/pi/RetroPie/BIOS` |
 | Saves and save states | next to the games, and in each emulator's own folder |
 | 3DS user data | `/home/pi/.local/share/borked3ds-emu` |
-| Game pictures and videos | `media` folders next to the games |
+| Game lists, favourites, pictures and videos | `gamelist.xml` files and `media` folders next to the games, `/opt/retropie/configs/all/emulationstation/gamelists` and `collections` |
+| RetroArch overlays | `/opt/retropie/configs/all/retroarch/overlay` |
 | My MAME build (LTO + PGO) | the `.7z` package and `install_mame_pgo.sh` |
 | Passwords and API keys | a password manager |
 

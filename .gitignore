@@ -21,3 +21,12 @@ secours.json
 sunshine_state.json
 credentials/
 __pycache__/
+
+# No pictures, videos or game lists in the saved settings
+settings/**/*.png
+settings/**/*.jpg
+settings/**/*.jpeg
+settings/**/*.svg
+settings/**/*.mp4
+settings/rootfs/**/gamelist.xml
+!settings/rootfs/opt/retropie/configs/all/emulationstation/gamelists/retropie/gamelist.xml
