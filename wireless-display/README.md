@@ -85,6 +85,7 @@ Turn on the TV's game mode.
 | Stutter or cuts | 5 GHz, closer to the router, 5 Mb/s, and check `iw dev wlan0 get power_save` says off |
 | The address changes | Reserve it in the router |
 | Login forgotten | `sunshine --creds <name> <password>` |
+| The menu closes or flashes when scrolling fast with the joypad | `sudo` cuts the arrow keys (Debian Trixie, `use_pty`). Install [background-music](../background-music/README.md): its menu launcher opens Wireless display without `sudo`. The menu itself now closes only with *Back* |
 | Anything else | *Show the log* in the menu |
 
 ## What it changes on the console

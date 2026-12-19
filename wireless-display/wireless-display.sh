@@ -88,14 +88,22 @@ help_tv() {
   say "Connect a TV" "1. On the TV, install the Moonlight app.\n\n2. Here, choose: Console screen + TV.\n\n3. Open Moonlight on the TV and pick $(hostname).\nNot listed? Add this address: $(address)\n\n4. The TV shows a 4-digit PIN. On a phone or computer, open\nhttps://$(address):47990\nlog in, open the PIN page and type it.\n\n5. In Moonlight, start Desktop.\n\nSteps 3 and 4 are needed only once per TV."
 }
 menu() {
-  local m now c opt
+  local m now c opt rc t esc_t=0 esc_n=0 last=1
   while true; do
     m=$(mode); [ "$m" != off ] && ! running sunshine && m=stopped
     case $m in off) now="console screen only";; on) now="console screen + TV";; tv) now="TV only";; *) now="streaming stopped by itself, choose a mode again";; esac
     opt=(1 "Console screen only (streaming off)" 2 "Console screen + TV")
     [ -n "$CONSOLE" ] && [ -n "$TV" ] && opt+=(3 "TV only (console screen off)")
     opt+=(4 "How to connect a TV" 5 "Show the log")
-    c=$("${D[@]}" --title "Wireless display" --cancel-label "Back" --menu "Now: $now\nConsole address: $(address)" 16 66 6 "${opt[@]}" 3>&1 1>&2 2>&3) || return
+    c=$("${D[@]}" --title "Wireless display" --cancel-label "Back" --default-item "$last" --menu "Now: $now\nConsole address: $(address)" 16 66 6 "${opt[@]}" 3>&1 1>&2 2>&3); rc=$?
+    case $rc in
+      0) last=$c;;
+      1) return;;                                 # Back
+      *) t=$SECONDS                               # Esc or a key sent too fast: show the menu again
+         [ $((t - esc_t)) -gt 2 ] && esc_n=0
+         esc_t=$t; esc_n=$((esc_n + 1))
+         [ $esc_n -ge 4 ] && return; continue;;
+    esac
     case $c in
       1|2)
         local new=off; [ "$c" = 2 ] && new=on
