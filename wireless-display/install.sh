@@ -112,6 +112,8 @@ else
   if [ ! -f "$HOME/.asoundrc.alsa-direct" ] && [ -f "$HOME/.asoundrc" ] && ! grep -q pipewire "$HOME/.asoundrc"; then
     cp "$HOME/.asoundrc" "$HOME/.asoundrc.alsa-direct"; fi
   printf 'pcm.!default { type pipewire }\nctl.!default { type pipewire }\n' > "$HOME/.asoundrc.pipewire"
+  # background music (../background-music): its "bgm" device must exist while streaming too
+  [ -f /opt/retropie/configs/imp/bgm/bgm-asound.sh ] && bash /opt/retropie/configs/imp/bgm/bgm-asound.sh >/dev/null
   ok "PipeWire runs only while streaming"
 fi
 

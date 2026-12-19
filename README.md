@@ -56,6 +56,7 @@ Run `./install.sh next` again after each step. `./install.sh` alone shows where 
 | 40 | Every emulator the console had | hours |
 | 50 | My settings | minutes |
 | 60 | Wireless display | minutes |
+| 70 | Background music in EmulationStation | minutes |
 | 90 | Checks everything, changes nothing | seconds |
 
 Every step can be run again: `./install.sh 40` retries only what is missing. Quit EmulationStation before step 50.
@@ -104,6 +105,20 @@ The wireless display scripts never ask for, read or store a password. To take it
 
 Full guide, with each type of TV, Moonlight settings and troubleshooting: [wireless-display/README.md](wireless-display/README.md).
 
+## Background music
+
+<img src="background-music/imp.png" width="120" align="right" alt="MP3 icon">
+
+Music in the system carousel and the RetroPie menu only. Opening a game list fades it out and pauses it; coming back fades it in where it stopped. One folder of MP3 files, shuffled, in a loop. On the joypad: **L2** previous track, **R2** next track, **L3** music on/off, **R3** pause/resume. The RetroPie menu has a **Background Music** entry for the same, plus volume and fade length. With Wireless display, the music plays in Moonlight too.
+
+Step 70 installs it. It also works on its own, on another RetroPie console on Trixie (EmulationStation closed):
+
+```bash
+bash Pi5_Handheld_system/background-music/install.sh     # BGM_LANG=en for an English menu
+```
+
+Then copy MP3 files into `/home/pi/RetroPie/retropiemenu/imp/music/bgm/A-SIDE/`. Details: [background-music/README.md](background-music/README.md).
+
 ## Keep this repository up to date
 
 `settings/` is filled by a script that runs **on the console**. Until it has run once, steps 40 and 50 have nothing of mine to restore. Run it again after any change worth keeping:
@@ -122,6 +137,7 @@ It keeps only what RetroPie and GitHub cannot give back, and removes passwords a
 | [`firmware/`](firmware) | Teensy LC sketch |
 | [`system/`](system) | Fan and amplifier services, Wi-Fi setting |
 | [`wireless-display/`](wireless-display) | Wireless display for any RetroPie on Trixie: installer, menu, guide for each type of TV |
+| [`background-music/`](background-music) | Background music in EmulationStation: installer, player, joypad buttons, menu |
 | [`scriptmodules/`](scriptmodules) | RetroPie modules that RetroPie-Setup does not include |
 | [`tools/`](tools) | `mamehotkeys.sh`: RetroArch-style hotkeys for standalone MAME |
 | [`settings/`](settings) | My settings, written by `backup.py` |
@@ -137,6 +153,7 @@ Keep a separate copy of these, for example an image of the microSD card or a USB
 | Games and BIOS files | `/home/pi/RetroPie/roms`, `/home/pi/RetroPie/BIOS` |
 | Saves and save states | next to the games, and in each emulator's own folder |
 | 3DS user data | `/home/pi/.local/share/borked3ds-emu` |
+| Background music (MP3 files) | `/home/pi/RetroPie/retropiemenu/imp/music/bgm/A-SIDE` |
 | Game lists, favourites, pictures and videos | `gamelist.xml` files and `media` folders next to the games, `/opt/retropie/configs/all/emulationstation/gamelists` and `collections` |
 | RetroArch overlays | `/opt/retropie/configs/all/retroarch/overlay` |
 | My MAME build (LTO + PGO) | the `.7z` package and `install_mame_pgo.sh` |
@@ -159,6 +176,6 @@ Keep a separate copy of these, for example an image of the microSD card or a USB
 
 ## Credits
 
-[RetroPie](https://github.com/RetroPie/RetroPie-Setup), [RetroPie-Extra](https://github.com/Exarkuniv/RetroPie-Extra), [Borked3DS-rpi](https://github.com/DTEAM-1/Borked3DS-rpi), [Color TV-Game Simulator](https://github.com/d-cglt/color-tv-game-simulator), [Sunshine](https://github.com/LizardByte/Sunshine) and [Moonlight](https://moonlight-stream.org). The Teensy sketch started from Porta Pi Ultra Controls. The cut button boards were inspired by the [Portaberry Pi Ultra build log](https://imgur.com/a/portaberry-pi-ultra-build-log-rev-2-control-date-1-13-2017-0SBGt).
+[RetroPie](https://github.com/RetroPie/RetroPie-Setup), [RetroPie-Extra](https://github.com/Exarkuniv/RetroPie-Extra), [Borked3DS-rpi](https://github.com/DTEAM-1/Borked3DS-rpi), [Color TV-Game Simulator](https://github.com/d-cglt/color-tv-game-simulator), [Sunshine](https://github.com/LizardByte/Sunshine), [Moonlight](https://moonlight-stream.org) and [IMP](https://github.com/RapidEdwin08/imp) (menu layout and icons of the background music). The Teensy sketch started from Porta Pi Ultra Controls. The cut button boards were inspired by the [Portaberry Pi Ultra build log](https://imgur.com/a/portaberry-pi-ultra-build-log-rev-2-control-date-1-13-2017-0SBGt).
 
 Third-party scripts keep their own licences. This repository contains no game, BIOS, firmware or console key, and no link to any.
