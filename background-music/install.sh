@@ -30,7 +30,6 @@ MENU="$HOME/RetroPie/retropiemenu"
 I="$MENU/imp"
 A="$I/music/bgm/A-SIDE"
 GL="$ESD/gamelists/retropie/gamelist.xml"
-LAUNCH="$ALL/retropiemenu.sh"
 ICONS="https://raw.githubusercontent.com/RapidEdwin08/imp/a7c686c71fd5fa92810df91cd33557d069f67142/main-imp/icons/imp"
 ES='emulationstation/emulationstation( |$)'
 
@@ -54,34 +53,7 @@ need() {
   sudo apt-get update -q && sudo apt-get install -y -q --no-upgrade --no-remove "${miss[@]}"
 }
 
-# es_systems.cfg read by EmulationStation: the user copy when there is one
-es_systems() { [ -f "$ESD/es_systems.cfg" ] && echo "$ESD/es_systems.cfg" || echo /etc/emulationstation/es_systems.cfg; }
-
-# es_command <command>: sets the command of the "retropie" system, drops music extensions
-es_command() {
-  local f; f=$(es_systems)
-  [ -f "$f.before-background-music" ] || sudo cp -p "$f" "$f.before-background-music"
-  sudo python3 - "$f" "$1" <<'PY'
-import re, sys
-path, cmd = sys.argv[1:3]
-text = open(path, encoding='utf-8').read()
-def fix(m):
-    b = m.group(0)
-    if not re.search(r'<name>\s*retropie\s*</name>', b):
-        return b
-    b = re.sub(r'<command>.*?</command>', '<command>' + cmd.replace('\\', r'\\') + '</command>', b, count=1, flags=re.S)
-    def ext(e):
-        keep = [x for x in e.group(1).split() if x.lower() not in ('.mp3', '.pls', '.m3u')]
-        for x in ('.rp', '.sh'):
-            if x not in keep: keep.append(x)
-        return '<extension>' + ' '.join(keep) + '</extension>'
-    return re.sub(r'<extension>(.*?)</extension>', ext, b, count=1, flags=re.S)
-new = re.sub(r'<system>.*?</system>', fix, text, flags=re.S)
-if new == text and cmd not in text:
-    sys.exit('no <system> named retropie')
-open(path, 'w', encoding='utf-8').write(new)
-PY
-}
+MENU_SETUP="$SRC/../system/retropiemenu-setup.sh"   # RetroPie menu launcher, shared with wireless-display
 
 autostart_line() { echo "pgrep -f bgm-boutons.py >/dev/null || setsid -f python3 $B/bgm-boutons.py >/dev/null 2>&1"; }
 
@@ -94,8 +66,6 @@ if [ "${1:-}" = remove ]; then
   [ -f "$ALL/autostart.sh" ] && sed -i '/bgm-boutons\.py/d' "$ALL/autostart.sh"
   rm -f "$I/Musique on-off.sh" "$I/Pause - Reprise.sh" "$I/Piece precedente.sh" "$I/Piece suivante.sh"
   rm -rf "$I/Fondu"; rm -f "$I"/Volume/Volume\ *.sh
-  if [ -f "$LAUNCH.before-background-music" ]; then cp -p "$LAUNCH.before-background-music" "$LAUNCH"; ok "previous $LAUNCH put back"
-  else rm -f "$LAUNCH"; es_command "sudo $HOME/RetroPie-Setup/retropie_packages.sh retropiemenu launch %ROM%" && ok "RetroPie menu launches the stock way again"; fi
   [ -f "$GL" ] && python3 - "$GL" <<'PY'
 import sys, xml.etree.ElementTree as ET
 t = ET.parse(sys.argv[1]); r = t.getroot()
@@ -105,13 +75,15 @@ for e in list(r):
 ET.indent(t, '\t'); t.write(sys.argv[1], encoding='utf-8', xml_declaration=True)
 PY
   rm -rf "$B"
+  [ -f "$MENU_SETUP" ] && bash "$MENU_SETUP" remove
   ok "removed. Your MP3 files are still in $A"
   echo "   Still in place, harmless: the shared sound output (dmix) and the BGM device in ~/.asoundrc*"
   exit 0
 fi
 [ -z "${1:-}" ] || die "usage: bash install.sh [remove]"
-for f in bgm-ctl.sh bgm-player.sh bgm-boutons.py bgm-asound.sh gamelist-bgm.py retropiemenu.sh imp.png; do
+for f in bgm-ctl.sh bgm-player.sh bgm-boutons.py bgm-asound.sh gamelist-bgm.py imp.png; do
   [ -f "$SRC/$f" ] || die "$f is missing next to install.sh"; done
+[ -f "$MENU_SETUP" ] || die "system/retropiemenu-setup.sh is missing: clone the whole repository"
 
 # ------------------------------------------------------------------- system
 say "Packages"
@@ -173,9 +145,7 @@ printf '#!/bin/sh\nrm -f /dev/shm/bgm.vue\n%s/bgm-ctl.sh stop </dev/null >/dev/n
 chmod 755 "$EV"/*/bgm.sh
 ok "event scripts in $EV"
 
-[ -f "$LAUNCH" ] && ! cmp -s "$LAUNCH" "$SRC/retropiemenu.sh" && [ ! -f "$LAUNCH.before-background-music" ] && cp -p "$LAUNCH" "$LAUNCH.before-background-music"
-install -m 755 "$SRC/retropiemenu.sh" "$LAUNCH"
-es_command "bash $LAUNCH %ROM%" && ok "RetroPie menu launcher: $LAUNCH ($(es_systems))" || warn "es_systems.cfg not changed: $(es_systems)"
+bash "$MENU_SETUP" --bgm || warn "RetroPie menu launcher not installed"
 
 # --------------------------------------------------------------------- menu
 say "Menu: Background Music ($LANG_BGM)"

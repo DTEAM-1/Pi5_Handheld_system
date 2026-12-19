@@ -49,7 +49,7 @@ RetroPie menu, **Background Music**: music on/off, pause/resume, previous track,
 | `bgm-boutons.py` | same | reads the joypad, started by `autostart.sh` |
 | `bgm-asound.sh` | same | ALSA: shared output (`dmix`) and a `bgm` device with its own volume (`BGM`) |
 | event scripts | `/opt/retropie/configs/all/emulationstation/scripts/*/bgm.sh` | `system-select` = carousel, `game-select` = game list (or the RetroPie menu), `game-start`, `game-end`, `quit` |
-| `retropiemenu.sh` | `/opt/retropie/configs/all` | launcher of the RetroPie menu entries |
+| [`retropiemenu.sh`](../system/retropiemenu.sh) | `/opt/retropie/configs/all` | launcher of the RetroPie menu entries, shared with Wireless display |
 
 EmulationStation sends `system-select` and `game-select` when a button is **released**: A opens a game list, then its release sends `game-select`; B goes back, then its release sends `system-select`.
 
@@ -57,7 +57,7 @@ Sound goes through `dmix`, so the music, the menu sounds and the videos can play
 
 ### The menu launcher
 
-The stock RetroPie menu runs its entries with `sudo retropie_packages.sh retropiemenu launch`. On Debian Trixie, `sudo` puts the command in a pseudo-terminal (`Defaults use_pty`). When arrow keys arrive quickly from the joypad, `dialog` can then receive the Esc of an arrow key alone and close. `retropiemenu.sh` runs the menus listed in its `DIRECT` line (Wireless display) like runcommand does: joy2key and `bash`, as the user, with no `sudo` in between. Background Music entries run directly. Everything else goes the stock way.
+The stock RetroPie menu runs its entries with `sudo retropie_packages.sh retropiemenu launch`. On Debian Trixie, `sudo` puts the command in a pseudo-terminal (`Defaults use_pty`). When arrow keys arrive quickly from the joypad, `dialog` can then receive the Esc of an arrow key alone and close. [`system/retropiemenu.sh`](../system/retropiemenu.sh), installed by both this folder and Wireless display, runs the menus listed in its `DIRECT` line (Wireless display) like runcommand does: joy2key and `bash`, as the user, with no `sudo` in between. Background Music entries run directly. Everything else goes the stock way.
 
 ## IMP
 

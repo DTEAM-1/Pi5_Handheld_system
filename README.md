@@ -135,7 +135,7 @@ It keeps only what RetroPie and GitHub cannot give back, and removes passwords a
 |---|---|
 | [`docs/`](docs) | Hardware, backup, the 8 diagrams, photos |
 | [`firmware/`](firmware) | Teensy LC sketch |
-| [`system/`](system) | Fan and amplifier services, Wi-Fi setting |
+| [`system/`](system) | Fan and amplifier services, Wi-Fi setting, RetroPie menu launcher (Wireless display without `sudo`) |
 | [`wireless-display/`](wireless-display) | Wireless display for any RetroPie on Trixie: installer, menu, guide for each type of TV |
 | [`background-music/`](background-music) | Background music in EmulationStation: installer, player, joypad buttons, menu |
 | [`scriptmodules/`](scriptmodules) | RetroPie modules that RetroPie-Setup does not include |

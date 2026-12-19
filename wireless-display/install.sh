@@ -78,6 +78,7 @@ if [ "${1:-}" = remove ]; then
   rm -f "$MENU/wireless-display.sh" "$MENU/icons/wireless-display.png" "$HOME/.asoundrc.pipewire"
   if grep -qs '^MASKED=1' "$CONF"; then systemctl --user unmask pipewire.socket pipewire.service pipewire-pulse.socket pipewire-pulse.service wireplumber.service 2>/dev/null; fi
   sudo rm -rf "$DIR" /usr/local/sbin/wireless-display-root /etc/sudoers.d/wireless-display; rm -f "$CONF"
+  [ -f "$SRC/../system/retropiemenu-setup.sh" ] && bash "$SRC/../system/retropiemenu-setup.sh" remove
   ok "removed. Restart EmulationStation to refresh the menu"
   echo "   Still installed: sunshine and PipeWire. To remove them: sudo apt remove sunshine pipewire-pulse pipewire-alsa"
   echo "   Still in $CMD, harmless: the video= setting of the second HDMI port"
@@ -182,6 +183,9 @@ ICON=wireless-display.png; install -m 644 "$SRC/$ICON" "$MENU/icons/$ICON"
 [ -f "$GL" ] && I=$(sed -n '/sans-fil\|wireless-display/,/<\/game>/s/.*<image>\.\/icons\/\(.*\)<\/image>.*/\1/p' "$GL" | head -1) || I=
 [ -n "$I" ] && [ -f "$MENU/icons/$I" ] && ICON=$I            # keeps an icon chosen before
 gamelist add "$ICON" && ok "RetroPie menu: Wireless display ($ICON)"
+# menus started without sudo, so quick arrow keys from the joypad reach the menu whole
+if [ -f "$SRC/../system/retropiemenu-setup.sh" ]; then bash "$SRC/../system/retropiemenu-setup.sh" || warn "RetroPie menu launcher not installed"
+else warn "system/retropiemenu-setup.sh not found: clone the whole repository so the menu works well with a joypad"; fi
 
 unhook
 touch "$ALL/autostart.sh" "$ALL/runcommand-onstart.sh"
