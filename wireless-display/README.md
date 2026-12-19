@@ -85,7 +85,7 @@ Turn on the TV's game mode.
 | Stutter or cuts | 5 GHz, closer to the router, 5 Mb/s, and check `iw dev wlan0 get power_save` says off |
 | The address changes | Reserve it in the router |
 | Login forgotten | `sunshine --creds <name> <password>` |
-| The menu closes or flashes when scrolling fast with the joypad | `sudo` cuts the arrow keys (Debian Trixie, `use_pty`). Install [background-music](../background-music/README.md): its menu launcher opens Wireless display without `sudo`. The menu itself now closes only with *Back* |
+| The menu closes or flashes when scrolling fast with the joypad | Run `install.sh` from the whole repository: it adds the menu launcher (`system/retropiemenu.sh`), which opens Wireless display without `sudo`. Through `sudo` (Debian Trixie, `use_pty`) quick arrow keys can arrive cut in two |
 | Anything else | *Show the log* in the menu |
 
 ## What it changes on the console
@@ -95,6 +95,7 @@ Turn on the TV's game mode.
 | `/opt/retropie/supplementary/wireless-display/` | the program |
 | `/opt/retropie/configs/all/wireless-display.conf` | its settings |
 | `~/RetroPie/retropiemenu/`, its `gamelist.xml` | the menu entry and icon |
+| `/opt/retropie/configs/all/retropiemenu.sh`, `es_systems.cfg` | launcher of the RetroPie menu entries, so Wireless display opens without `sudo` (an IMP launcher is only patched) |
 | `autostart.sh`, `runcommand-onstart.sh` | a few marked lines |
 | `~/.asoundrc` | PipeWire while streaming, your own file the rest of the time |
 | `/usr/local/sbin/wireless-display-root`, `/etc/sudoers.d/wireless-display` | the few actions that need root |
