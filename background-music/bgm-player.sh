@@ -2,7 +2,7 @@
 # Lecteur de musique de fond : Side-A mélangé, en boucle.
 # mpg123 tourne en mode télécommande (-R) : la pause garde la position exacte.
 B=/opt/retropie/configs/imp/bgm
-A=/home/pi/RetroPie/retropiemenu/imp/music/bgm/A-SIDE
+A="$HOME/RetroPie/retropiemenu/imp/music/bgm/A-SIDE"
 S=/dev/shm
 ETAT=$S/bgm.etat; P=$S/bgm.p; FIFO=$S/bgm.fifo; PID=$S/bgm.pid; CMD=$S/bgm.cmd
 grep -q 'pcm.bgm' ~/.asoundrc 2>/dev/null || exit 0
@@ -30,7 +30,7 @@ suivante() {
     echo 2 > "$P"; echo "LOAD $dernier" >&3
   fi
 }
-mpg123 -R -a bgm <&3 2>/dev/null | while IFS= read -r l; do
+mpg123 -o alsa -R -a bgm <&3 2>/dev/null | while IFS= read -r l; do
   case "$l" in
     "@R MPG123"*) echo SILENCE >&3; suivante ;;
     "@P 0"*)      suivante ;;
