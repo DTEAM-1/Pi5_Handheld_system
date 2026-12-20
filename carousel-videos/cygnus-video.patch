@@ -1,0 +1,1062 @@
+diff --git a/es-app/CMakeLists.txt b/es-app/CMakeLists.txt
+index a828a46..f21281b 100644
+--- a/es-app/CMakeLists.txt
++++ b/es-app/CMakeLists.txt
+@@ -18,6 +18,7 @@ set(ES_HEADERS
+     ${CMAKE_CURRENT_SOURCE_DIR}/src/components/AsyncReqComponent.h
+     ${CMAKE_CURRENT_SOURCE_DIR}/src/components/RatingComponent.h
+     ${CMAKE_CURRENT_SOURCE_DIR}/src/components/ScraperSearchComponent.h
++    ${CMAKE_CURRENT_SOURCE_DIR}/src/components/SystemVideoPlaylistComponent.h
+     ${CMAKE_CURRENT_SOURCE_DIR}/src/components/TextListComponent.h
+ 
+     # Guis
+@@ -78,6 +79,7 @@ set(ES_SOURCES
+     ${CMAKE_CURRENT_SOURCE_DIR}/src/components/AsyncReqComponent.cpp
+     ${CMAKE_CURRENT_SOURCE_DIR}/src/components/RatingComponent.cpp
+     ${CMAKE_CURRENT_SOURCE_DIR}/src/components/ScraperSearchComponent.cpp
++    ${CMAKE_CURRENT_SOURCE_DIR}/src/components/SystemVideoPlaylistComponent.cpp
+ 
+     # Guis
+     ${CMAKE_CURRENT_SOURCE_DIR}/src/guis/GuiFastSelect.cpp
+diff --git a/es-app/src/components/SystemVideoPlaylistComponent.cpp b/es-app/src/components/SystemVideoPlaylistComponent.cpp
+new file mode 100644
+index 0000000..aebb157
+--- /dev/null
++++ b/es-app/src/components/SystemVideoPlaylistComponent.cpp
+@@ -0,0 +1,354 @@
++#include "components/SystemVideoPlaylistComponent.h"
++
++#include "components/VideoVlcComponent.h"
++#include "renderers/Renderer.h"
++#include "utils/StringUtil.h"
++#include "FileData.h"
++#include "Log.h"
++#include "SystemData.h"
++#include "ThemeData.h"
++#include <algorithm>
++#include <chrono>
++#include <cmath>
++#include <map>
++
++// cygnus-video: live background playlist for the system view (see the header).
++
++std::set<std::string> SystemVideoPlaylistComponent::sBadPaths;
++
++namespace
++{
++	const int FIRST_FADE_MS   = 600;   // fade-in of the very first video
++	const int PRELOAD_MS      = 1200;  // the next video is opened this long before the crossfade
++	const int LOAD_TIMEOUT_MS = 5000;  // give up on a video that does not show a frame in time
++	const int MAX_ATTEMPTS    = 8;     // failed loads in a row before pausing the playlist
++}
++
++SystemVideoPlaylistComponent::SystemVideoPlaylistComponent(Window* window, SystemData* system) :
++	GuiComponent(window),
++	mSystem(system),
++	mState(IDLE),
++	mCurrent(0),
++	mStateTime(0),
++	mAttempts(0),
++	mShowing(false),
++	mScreensaver(false),
++	mIsTop(true),
++	mOpacity(0.55f),
++	mClipMs(6000.0f),
++	mFadeMs(2000.0f),
++	mRatingBase(0.15f),
++	mRatingBoost(2.0f),
++	mUnrated(0.5f),
++	mScanlines(0.12f),
++	mRandom((unsigned)std::chrono::steady_clock::now().time_since_epoch().count())
++{
++	for (int i = 0; i < 2; i++)
++	{
++		mPlayer[i] = new VideoVlcComponent(window, "");
++		mPlayer[i]->setBackgroundMode(true);   // silent, loops inside VLC, alpha-based drawing
++		mPlayer[i]->setFadeTime(1);            // the playlist drives the alpha itself
++		mPlayer[i]->setCropFill(true);         // fill the box, crop instead of stretching
++		mPlayer[i]->topWindow(true);           // never start disabled, the playlist decides
++		mPlayer[i]->setOpacity(0);
++		mAlpha[i] = 0.0f;
++	}
++}
++
++SystemVideoPlaylistComponent::~SystemVideoPlaylistComponent()
++{
++	stopAll();
++	delete mPlayer[0];
++	delete mPlayer[1];
++}
++
++void SystemVideoPlaylistComponent::applyTheme(const std::shared_ptr<ThemeData>& theme, const std::string& view, const std::string& element, unsigned int properties)
++{
++	GuiComponent::applyTheme(theme, view, element, properties);
++
++	const ThemeData::ThemeElement* elem = theme->getElement(view, element, "videoplaylist");
++	if (!elem)
++		return;
++
++	if (elem->has("opacity"))       mOpacity     = Math::clamp(elem->get<float>("opacity"), 0.0f, 1.0f);
++	if (elem->has("clipDuration"))  mClipMs      = std::max(1.0f, elem->get<float>("clipDuration")) * 1000.0f;
++	if (elem->has("fadeDuration"))  mFadeMs      = std::max(0.1f, elem->get<float>("fadeDuration")) * 1000.0f;
++	if (elem->has("ratingBase"))    mRatingBase  = std::max(0.0f, elem->get<float>("ratingBase"));
++	if (elem->has("ratingBoost"))   mRatingBoost = std::max(0.0f, elem->get<float>("ratingBoost"));
++	if (elem->has("unratedRating")) mUnrated     = Math::clamp(elem->get<float>("unratedRating"), 0.0f, 1.0f);
++	if (elem->has("scanlines"))     mScanlines   = Math::clamp(elem->get<float>("scanlines"), 0.0f, 1.0f);
++
++	onSizeChanged();
++}
++
++void SystemVideoPlaylistComponent::onSizeChanged()
++{
++	for (int i = 0; i < 2; i++)
++		mPlayer[i]->setResize(mSize.x(), mSize.y());
++}
++
++// ---------------------------------------------------------------- pool
++
++void SystemVideoPlaylistComponent::buildPool()
++{
++	mPoolPaths.clear();
++	mPoolCumul.clear();
++	if (!mSystem || !mSystem->getRootFolder())
++		return;
++
++	// one entry per video file, keeping the best rating if a video appears twice
++	std::map<std::string, float> best;
++	const std::vector<FileData*> games = mSystem->getRootFolder()->getFilesRecursive(GAME, true);
++	for (auto game : games)
++	{
++		const std::string video = game->getVideoPath();
++		if (video.empty() || sBadPaths.find(video) != sBadPaths.cend())
++			continue;
++
++		// ES stores "0" for games that were never rated: treat it as "no rating"
++		float rating = mUnrated;
++		const std::string value = game->metadata.get("rating");
++		if (!value.empty())
++		{
++			const float parsed = (float)atof(value.c_str());
++			if (parsed > 0.0f)
++				rating = Math::clamp(parsed, 0.0f, 1.0f);
++		}
++
++		auto it = best.find(video);
++		if (it == best.end() || it->second < rating)
++			best[video] = rating;
++	}
++
++	double total = 0.0;
++	for (auto& entry : best)
++	{
++		// weight = base + boost * rating^2 : the best rated games come back more often
++		total += mRatingBase + mRatingBoost * entry.second * entry.second;
++		mPoolPaths.push_back(entry.first);
++		mPoolCumul.push_back(total);
++	}
++}
++
++int SystemVideoPlaylistComponent::pickVideo(const std::string& avoidA, const std::string& avoidB)
++{
++	if (mPoolPaths.empty())
++		return -1;
++	if (mPoolPaths.size() == 1)
++		return 0;
++
++	std::uniform_real_distribution<double> dist(0.0, mPoolCumul.back());
++	int index = 0;
++	for (int tries = 0; tries < 8; tries++)
++	{
++		const double r = dist(mRandom);
++		index = (int)(std::upper_bound(mPoolCumul.cbegin(), mPoolCumul.cend(), r) - mPoolCumul.cbegin());
++		if (index >= (int)mPoolPaths.size())
++			index = (int)mPoolPaths.size() - 1;
++		if (mPoolPaths[index] != avoidA && mPoolPaths[index] != avoidB)
++			break;
++	}
++	return index;
++}
++
++// ---------------------------------------------------------------- players
++
++bool SystemVideoPlaylistComponent::loadInto(int slot)
++{
++	stopSlot(slot);
++
++	const int index = pickVideo(mPath[0], mPath[1]);
++	if (index < 0)
++		return false;
++
++	std::uniform_real_distribution<float> start(0.0f, 1.0f);
++	const float neededSecs = (mClipMs + mFadeMs + PRELOAD_MS) / 1000.0f + 1.0f;
++
++	mPath[slot] = mPoolPaths[index];
++	LOG(LogDebug) << "videoplaylist: loading " << mPath[slot];
++	mPlayer[slot]->setStartFraction(start(mRandom), neededSecs);
++	mPlayer[slot]->setVideo(mPath[slot]);
++	mPlayer[slot]->onShow();
++	setSlotAlpha(slot, 0.0f);
++	return true;
++}
++
++void SystemVideoPlaylistComponent::stopSlot(int slot)
++{
++	mPlayer[slot]->onHide();          // stops VLC (released on the background cleanup thread)
++	mPlayer[slot]->setVideo("");
++	mPath[slot].clear();
++	setSlotAlpha(slot, 0.0f);
++}
++
++void SystemVideoPlaylistComponent::stopAll()
++{
++	stopSlot(0);
++	stopSlot(1);
++	mState = IDLE;
++	mStateTime = 0;
++}
++
++void SystemVideoPlaylistComponent::setSlotAlpha(int slot, float alpha)
++{
++	mAlpha[slot] = Math::clamp(alpha, 0.0f, 1.0f);
++	mPlayer[slot]->setOpacity((unsigned char)Math::round(mAlpha[slot] * 255.0f));
++}
++
++// ---------------------------------------------------------------- visibility
++
++void SystemVideoPlaylistComponent::refreshActive()
++{
++	const bool wanted = mShowing && !mScreensaver && mIsTop && isVisible() && mOpacity > 0.0f;
++
++	if (!wanted)
++	{
++		if (mState != IDLE)
++			stopAll();
++		return;
++	}
++
++	if (mState == IDLE)
++	{
++		buildPool();
++		mAttempts = 0;
++		mCurrent = 0;
++		mStateTime = 0;
++		if (loadInto(mCurrent))
++			mState = LOADING_FIRST;
++	}
++}
++
++void SystemVideoPlaylistComponent::onShow()                  { mShowing = true;      refreshActive(); }
++void SystemVideoPlaylistComponent::onHide()                  { mShowing = false;     refreshActive(); }
++void SystemVideoPlaylistComponent::onScreenSaverActivate()   { mScreensaver = true;  refreshActive(); }
++void SystemVideoPlaylistComponent::onScreenSaverDeactivate() { mScreensaver = false; refreshActive(); }
++void SystemVideoPlaylistComponent::topWindow(bool isTop)     { mIsTop = isTop;       refreshActive(); }
++
++// ---------------------------------------------------------------- playback
++
++void SystemVideoPlaylistComponent::update(int deltaTime)
++{
++	if (mState == IDLE)
++		return;
++
++	mPlayer[0]->update(deltaTime);
++	mPlayer[1]->update(deltaTime);
++	mStateTime += deltaTime;
++
++	const int cur = mCurrent;
++	const int next = 1 - mCurrent;
++
++	switch (mState)
++	{
++	case LOADING_FIRST:
++		if (mPlayer[cur]->hasFrame())
++		{
++			mAttempts = 0;
++			mState = FADING_IN;
++			mStateTime = 0;
++		}
++		else if (mPlayer[cur]->hasFailed() || mStateTime > LOAD_TIMEOUT_MS)
++		{
++			LOG(LogWarning) << "videoplaylist: skipping unplayable video " << mPath[cur];
++			sBadPaths.insert(mPath[cur]);
++			buildPool();
++			mStateTime = 0;
++			if (++mAttempts > MAX_ATTEMPTS || !loadInto(cur))
++				stopAll();
++		}
++		break;
++
++	case FADING_IN:
++	{
++		const float t = std::min(1.0f, (float)mStateTime / FIRST_FADE_MS);
++		setSlotAlpha(cur, mOpacity * t);
++		if (t >= 1.0f)
++		{
++			mState = PLAYING;
++			mStateTime = 0;
++		}
++		break;
++	}
++
++	case PLAYING:
++		if (mPoolPaths.size() > 1 && mAttempts <= MAX_ATTEMPTS && mStateTime >= (int)mClipMs - PRELOAD_MS)
++		{
++			if (loadInto(next))
++			{
++				mState = PRELOADING;
++				mStateTime = 0;
++			}
++		}
++		break;
++
++	case PRELOADING:
++		if (mPlayer[next]->hasFrame() && mStateTime >= PRELOAD_MS)
++		{
++			mAttempts = 0;
++			mState = CROSSFADING;
++			mStateTime = 0;
++		}
++		else if (mPlayer[next]->hasFailed() || mStateTime > LOAD_TIMEOUT_MS)
++		{
++			// keep the current video on screen and try another one
++			LOG(LogWarning) << "videoplaylist: skipping unplayable video " << mPath[next];
++			sBadPaths.insert(mPath[next]);
++			buildPool();
++			stopSlot(next);
++			++mAttempts;
++			mState = PLAYING;
++			mStateTime = std::max(0, (int)mClipMs - PRELOAD_MS);
++		}
++		break;
++
++	case CROSSFADING:
++	{
++		// exact crossfade of the video layer over the background:
++		//   result = opacity * (t*B + (1-t)*A) + (1 - opacity) * background
++		// A is drawn first with alpha aA, then B on top with alpha aB = opacity*t,
++		// which gives aA = opacity*(1-t) / (1 - opacity*t).
++		const float t  = std::min(1.0f, (float)mStateTime / mFadeMs);
++		const float aB = mOpacity * t;
++		const float aA = (aB < 0.999f) ? (mOpacity * (1.0f - t)) / (1.0f - aB) : 0.0f;
++		setSlotAlpha(cur, aA);
++		setSlotAlpha(next, aB);
++		if (t >= 1.0f)
++		{
++			stopSlot(cur);
++			mCurrent = next;
++			setSlotAlpha(mCurrent, mOpacity);
++			mState = PLAYING;
++			mStateTime = 0;
++		}
++		break;
++	}
++
++	default:
++		break;
++	}
++}
++
++void SystemVideoPlaylistComponent::render(const Transform4x4f& parentTrans)
++{
++	if (!isVisible() || mState == IDLE)
++		return;
++
++	Transform4x4f trans = parentTrans * getTransform();
++
++	// the slot on screen first, the incoming one on top (it also needs render()
++	// calls while preloading, VLC parsing is polled from there)
++	mPlayer[mCurrent]->render(trans);
++	mPlayer[1 - mCurrent]->render(trans);
++
++	// scanlines, as strong as the video layer is visible
++	const float coverage = 1.0f - (1.0f - mAlpha[0]) * (1.0f - mAlpha[1]);
++	const unsigned int lineAlpha = (unsigned int)Math::round(mScanlines * coverage * 255.0f);
++	if (lineAlpha > 0)
++	{
++		Renderer::setMatrix(trans);
++		const unsigned int color = Renderer::convertColor(0x00000000 | lineAlpha);
++		for (float y = 0.0f; y < mSize.y(); y += 3.0f)
++			Renderer::drawRect(0.0f, y, mSize.x(), 1.0f, color, color);
++	}
++}
+diff --git a/es-app/src/components/SystemVideoPlaylistComponent.h b/es-app/src/components/SystemVideoPlaylistComponent.h
+new file mode 100644
+index 0000000..d558f58
+--- /dev/null
++++ b/es-app/src/components/SystemVideoPlaylistComponent.h
+@@ -0,0 +1,88 @@
++#pragma once
++#ifndef ES_APP_COMPONENTS_SYSTEM_VIDEO_PLAYLIST_COMPONENT_H
++#define ES_APP_COMPONENTS_SYSTEM_VIDEO_PLAYLIST_COMPONENT_H
++
++#include "GuiComponent.h"
++#include <random>
++#include <set>
++#include <string>
++#include <vector>
++
++class SystemData;
++class VideoVlcComponent;
++
++// cygnus-video: live background playlist for the system view.
++// Plays the videos of the system's games one after another (silent),
++// with a real crossfade between them. Games with the best rating are
++// picked more often (weighted random draw), and damaged videos are skipped.
++//
++// Theme element (system view, extra="true"):
++//   <videoplaylist name="..." extra="true">
++//     <pos/> <size/> <origin/> <zIndex/> <visible/>
++//     <opacity>0.55</opacity>          overall opacity of the video layer
++//     <clipDuration>6</clipDuration>   seconds each video stays alone on screen
++//     <fadeDuration>2</fadeDuration>   seconds of crossfade between two videos
++//     <ratingBase>0.15</ratingBase>    weight = ratingBase + ratingBoost * rating^2
++//     <ratingBoost>2</ratingBoost>
++//     <unratedRating>0.5</unratedRating>  rating used for games without one
++//     <scanlines>0.12</scanlines>      darkness of the scanlines (0 = none)
++//   </videoplaylist>
++class SystemVideoPlaylistComponent : public GuiComponent
++{
++public:
++	SystemVideoPlaylistComponent(Window* window, SystemData* system);
++	virtual ~SystemVideoPlaylistComponent();
++
++	void applyTheme(const std::shared_ptr<ThemeData>& theme, const std::string& view, const std::string& element, unsigned int properties) override;
++	void update(int deltaTime) override;
++	void render(const Transform4x4f& parentTrans) override;
++	void onSizeChanged() override;
++
++	void onShow() override;
++	void onHide() override;
++	void onScreenSaverActivate() override;
++	void onScreenSaverDeactivate() override;
++	void topWindow(bool isTop) override;
++
++private:
++	enum State { IDLE, LOADING_FIRST, FADING_IN, PLAYING, PRELOADING, CROSSFADING };
++
++	void buildPool();
++	int  pickVideo(const std::string& avoidA, const std::string& avoidB);
++	bool loadInto(int slot);
++	void stopSlot(int slot);
++	void stopAll();
++	void setSlotAlpha(int slot, float alpha);
++	void refreshActive();
++
++	SystemData*            mSystem;
++	VideoVlcComponent*     mPlayer[2];
++	std::string            mPath[2];
++	float                  mAlpha[2];
++
++	State                  mState;
++	int                    mCurrent;      // slot on screen
++	int                    mStateTime;    // ms spent in the current state
++	int                    mAttempts;     // failed loads in a row
++
++	bool                   mShowing;
++	bool                   mScreensaver;
++	bool                   mIsTop;
++
++	// theme settings
++	float                  mOpacity;
++	float                  mClipMs;
++	float                  mFadeMs;
++	float                  mRatingBase;
++	float                  mRatingBoost;
++	float                  mUnrated;
++	float                  mScanlines;
++
++	// weighted pool
++	std::vector<std::string> mPoolPaths;
++	std::vector<double>      mPoolCumul;
++	static std::set<std::string> sBadPaths;   // shared: a damaged video is skipped everywhere
++	std::mt19937             mRandom;
++};
++
++#endif // ES_APP_COMPONENTS_SYSTEM_VIDEO_PLAYLIST_COMPONENT_H
+diff --git a/es-app/src/views/SystemView.cpp b/es-app/src/views/SystemView.cpp
+index 03b56bb..24a1fdc 100644
+--- a/es-app/src/views/SystemView.cpp
++++ b/es-app/src/views/SystemView.cpp
+@@ -1,5 +1,8 @@
+ #include "views/SystemView.h"
+ 
++#include "components/VideoComponent.h"
++#include "components/SystemVideoPlaylistComponent.h"
++
+ #include "animations/LambdaAnimation.h"
+ #include "guis/GuiMsgBox.h"
+ #include "views/UIModeController.h"
+@@ -9,6 +12,7 @@
+ #include "Settings.h"
+ #include "SystemData.h"
+ #include "Window.h"
++#include <cmath>
+ 
+ // buffer values for scrolling velocity (left, stopped, right)
+ const int logoBuffersLeft[] = { -5, -2, -1 };
+@@ -21,13 +25,36 @@ SystemView::SystemView(Window* window) : IList<SystemViewData, SystemData*>(wind
+ 	mCamOffset = 0;
+ 	mExtrasCamOffset = 0;
+ 	mExtrasFadeOpacity = 0.0f;
++	mActiveVideoEntry = -1;
++	mShowing = false;
+ 
+ 	setSize((float)Renderer::getScreenWidth(), (float)Renderer::getScreenHeight());
+ 	populate();
+ }
+ 
++SystemView::~SystemView()
++{
++	// cygnus-video: destroy the extras so background videos stop cleanly
++	for (auto& entry : mEntries)
++	{
++		for (auto extra : entry.data.backgroundExtras)
++			delete extra;
++		entry.data.backgroundExtras.clear();
++	}
++}
++
+ void SystemView::populate()
+ {
++	// cygnus-video: stop and free the extras of the previous population
++	// (a playing background video would otherwise keep decoding)
++	setExtraVideosShowing(mActiveVideoEntry, false);
++	mActiveVideoEntry = -1;
++	for (auto& entry : mEntries)
++	{
++		for (auto extra : entry.data.backgroundExtras)
++			delete extra;
++		entry.data.backgroundExtras.clear();
++	}
+ 	mEntries.clear();
+ 
+ 	for(auto it = SystemData::sSystemVector.cbegin(); it != SystemData::sSystemVector.cend(); it++)
+@@ -108,6 +135,15 @@ void SystemView::populate()
+ 			// make background extras
+ 			e.data.backgroundExtras = ThemeData::makeExtras((*it)->getTheme(), "system", mWindow);
+ 
++			// cygnus-video: live video playlists of this system's games
++			for (auto& name : (*it)->getTheme()->getExtraNames("system", "videoplaylist"))
++			{
++				SystemVideoPlaylistComponent* playlist = new SystemVideoPlaylistComponent(mWindow, *it);
++				playlist->setDefaultZIndex(10);
++				playlist->applyTheme((*it)->getTheme(), "system", name, ThemeFlags::ALL);
++				e.data.backgroundExtras.push_back(playlist);
++			}
++
+ 			// sort the extras by z-index
+ 			std::stable_sort(e.data.backgroundExtras.begin(), e.data.backgroundExtras.end(),  [](GuiComponent* a, GuiComponent* b) {
+ 				return b->getZIndex() > a->getZIndex();
+@@ -211,9 +247,100 @@ bool SystemView::input(InputConfig* config, Input input)
+ void SystemView::update(int deltaTime)
+ {
+ 	listUpdate(deltaTime);
++	updateExtraVideos(deltaTime);
+ 	GuiComponent::update(deltaTime);
+ }
+ 
++// cygnus-video: extras that play video (fixed video or live playlist)
++static GuiComponent* liveExtra(GuiComponent* extra)
++{
++	if (dynamic_cast<VideoComponent*>(extra) || dynamic_cast<SystemVideoPlaylistComponent*>(extra))
++		return extra;
++	return nullptr;
++}
++
++// cygnus-video: show/hide the background videos of one carousel entry
++void SystemView::setExtraVideosShowing(int entry, bool show)
++{
++	if (entry < 0 || entry >= (int)mEntries.size())
++		return;
++
++	for (auto extra : mEntries.at(entry).data.backgroundExtras)
++	{
++		GuiComponent* video = liveExtra(extra);
++		if (!video)
++			continue;
++		if (show)
++		{
++			// videos created while a menu was open start disabled
++			video->topWindow(mWindow->peekGui() == ViewController::get());
++			video->onShow();
++		}
++		else
++			video->onHide();
++	}
++}
++
++// cygnus-video: the video of the system in focus plays once the carousel has stopped
++void SystemView::updateExtraVideos(int deltaTime)
++{
++	int wanted = -1;
++	if (mShowing && mEntries.size() > 0)
++	{
++		// the camera offset can end at cursor +/- size when the carousel wraps around
++		const float posMax = (float)mEntries.size();
++		float offset = std::fmod(mExtrasCamOffset, posMax);
++		if (offset < 0.0f)
++			offset += posMax;
++		if (std::fabs(offset - (float)mCursor) < 0.001f || std::fabs(offset - posMax - (float)mCursor) < 0.001f)
++			wanted = mCursor;
++	}
++
++	if (wanted != mActiveVideoEntry)
++	{
++		setExtraVideosShowing(mActiveVideoEntry, false);
++		mActiveVideoEntry = wanted;
++		setExtraVideosShowing(mActiveVideoEntry, true);
++	}
++
++	if (mActiveVideoEntry < 0)
++		return;
++
++	for (auto extra : mEntries.at(mActiveVideoEntry).data.backgroundExtras)
++	{
++		GuiComponent* video = liveExtra(extra);
++		if (video)
++			video->update(deltaTime);
++	}
++}
++
++void SystemView::onScreenSaverActivate()
++{
++	if (mActiveVideoEntry >= 0)
++		for (auto extra : mEntries.at(mActiveVideoEntry).data.backgroundExtras)
++			if (GuiComponent* video = liveExtra(extra))
++				video->onScreenSaverActivate();
++	GuiComponent::onScreenSaverActivate();
++}
++
++void SystemView::onScreenSaverDeactivate()
++{
++	if (mActiveVideoEntry >= 0)
++		for (auto extra : mEntries.at(mActiveVideoEntry).data.backgroundExtras)
++			if (GuiComponent* video = liveExtra(extra))
++				video->onScreenSaverDeactivate();
++	GuiComponent::onScreenSaverDeactivate();
++}
++
++void SystemView::topWindow(bool isTop)
++{
++	if (mActiveVideoEntry >= 0)
++		for (auto extra : mEntries.at(mActiveVideoEntry).data.backgroundExtras)
++			if (GuiComponent* video = liveExtra(extra))
++				video->topWindow(isTop);
++	GuiComponent::topWindow(isTop);
++}
++
+ void SystemView::onCursorChanged(const CursorState& /*state*/)
+ {
+ 	// update help style
+@@ -692,4 +819,7 @@ void SystemView::onShow()
+ void SystemView::onHide()
+ {
+ 	mShowing = false;
++	// cygnus-video: stop right away (update() is no longer called once hidden)
++	setExtraVideosShowing(mActiveVideoEntry, false);
++	mActiveVideoEntry = -1;
+ }
+diff --git a/es-app/src/views/SystemView.h b/es-app/src/views/SystemView.h
+index abfe459..ef7e506 100644
+--- a/es-app/src/views/SystemView.h
++++ b/es-app/src/views/SystemView.h
+@@ -48,6 +48,7 @@ class SystemView : public IList<SystemViewData, SystemData*>
+ {
+ public:
+ 	SystemView(Window* window);
++	virtual ~SystemView();
+ 
+ 	virtual void onShow() override;
+ 	virtual void onHide() override;
+@@ -58,6 +59,11 @@ public:
+ 	void update(int deltaTime) override;
+ 	void render(const Transform4x4f& parentTrans) override;
+ 
++	// cygnus-video: forward to the background videos of the current system
++	void onScreenSaverActivate() override;
++	void onScreenSaverDeactivate() override;
++	void topWindow(bool isTop) override;
++
+ 	void onThemeChanged(const std::shared_ptr<ThemeData>& theme);
+ 
+ 	std::vector<HelpPrompt> getHelpPrompts() override;
+@@ -78,6 +84,11 @@ private:
+ 	void renderInfoBar(const Transform4x4f& trans);
+ 	void renderFade(const Transform4x4f& trans);
+ 
++	// cygnus-video: start/stop the background videos of the system in focus
++	void setExtraVideosShowing(int entry, bool show);
++	void updateExtraVideos(int deltaTime);
++	int mActiveVideoEntry;
++
+ 
+ 	SystemViewCarousel mCarousel;
+ 	TextComponent mSystemInfo;
+diff --git a/es-core/src/ThemeData.cpp b/es-core/src/ThemeData.cpp
+index db4cc63..3e12118 100644
+--- a/es-core/src/ThemeData.cpp
++++ b/es-core/src/ThemeData.cpp
+@@ -2,6 +2,7 @@
+ 
+ #include "components/ImageComponent.h"
+ #include "components/TextComponent.h"
++#include "components/VideoVlcComponent.h"
+ #include "utils/FileSystemUtil.h"
+ #include "utils/StringUtil.h"
+ #include "Log.h"
+@@ -11,7 +12,7 @@
+ #include <algorithm>
+ 
+ std::vector<std::string> ThemeData::sSupportedViews { { "system" }, { "basic" }, { "detailed" }, { "grid" }, { "video" } };
+-std::vector<std::string> ThemeData::sSupportedFeatures { { "video" }, { "carousel" }, { "z-index" }, { "visible" } };
++std::vector<std::string> ThemeData::sSupportedFeatures { { "video" }, { "carousel" }, { "z-index" }, { "visible" }, { "videoplaylist" } }; // cygnus-video: videoplaylist
+ 
+ std::map<std::string, std::map<std::string, ThemeData::ElementPropertyType>> ThemeData::sElementMap {
+ 	{ "image", {
+@@ -145,6 +146,21 @@ std::map<std::string, std::map<std::string, ThemeData::ElementPropertyType>> The
+ 		{ "iconColor", COLOR },
+ 		{ "fontPath", PATH },
+ 		{ "fontSize", RESOLUTION_FLOAT } } },
++	{ "videoplaylist", {
++		{ "pos", NORMALIZED_PAIR },
++		{ "size", NORMALIZED_PAIR },
++		{ "origin", NORMALIZED_PAIR },
++		{ "rotation", FLOAT },
++		{ "rotationOrigin", NORMALIZED_PAIR },
++		{ "opacity", FLOAT },
++		{ "clipDuration", FLOAT },
++		{ "fadeDuration", FLOAT },
++		{ "ratingBase", FLOAT },
++		{ "ratingBoost", FLOAT },
++		{ "unratedRating", FLOAT },
++		{ "scanlines", FLOAT },
++		{ "zIndex", FLOAT },
++		{ "visible", BOOLEAN } } },
+ 	{ "video", {
+ 		{ "pos", RESOLUTION_PAIR },
+ 		{ "size", RESOLUTION_PAIR },
+@@ -153,6 +169,8 @@ std::map<std::string, std::map<std::string, ThemeData::ElementPropertyType>> The
+ 		{ "rotation", FLOAT },
+ 		{ "rotationOrigin", NORMALIZED_PAIR },
+ 		{ "default", PATH },
++		{ "path", PATH },
++		{ "opacity", FLOAT },
+ 		{ "delay", FLOAT },
+ 	 	{ "visible", BOOLEAN },
+ 	 	{ "zIndex", FLOAT },
+@@ -616,6 +634,23 @@ const std::shared_ptr<ThemeData>& ThemeData::getDefault()
+ 	return theme;
+ }
+ 
++// cygnus-video: names of the extras of one type in a view, in theme order
++std::vector<std::string> ThemeData::getExtraNames(const std::string& view, const std::string& type) const
++{
++	std::vector<std::string> names;
++	auto viewIt = mViews.find(view);
++	if(viewIt == mViews.cend())
++		return names;
++
++	for(auto it = viewIt->second.orderedKeys.cbegin(); it != viewIt->second.orderedKeys.cend(); it++)
++	{
++		auto elemIt = viewIt->second.elements.find(*it);
++		if(elemIt != viewIt->second.elements.cend() && elemIt->second.extra && elemIt->second.type == type)
++			names.push_back(*it);
++	}
++	return names;
++}
++
+ std::vector<GuiComponent*> ThemeData::makeExtras(const std::shared_ptr<ThemeData>& theme, const std::string& view, Window* window)
+ {
+ 	std::vector<GuiComponent*> comps;
+@@ -635,6 +670,16 @@ std::vector<GuiComponent*> ThemeData::makeExtras(const std::shared_ptr<ThemeData
+ 				comp = new ImageComponent(window);
+ 			else if(t == "text")
+ 				comp = new TextComponent(window);
++			else if(t == "video")
++			{
++				// cygnus-video: video in the system view (background extra)
++				VideoVlcComponent* video = new VideoVlcComponent(window, "");
++				video->setBackgroundMode(true);
++				comp = video;
++			}
++
++			if(!comp)
++				continue;
+ 
+ 			comp->setDefaultZIndex(10);
+ 			comp->applyTheme(theme, view, *it, ThemeFlags::ALL);
+diff --git a/es-core/src/ThemeData.h b/es-core/src/ThemeData.h
+index 0f70c8e..3c7e15d 100644
+--- a/es-core/src/ThemeData.h
++++ b/es-core/src/ThemeData.h
+@@ -164,6 +164,7 @@ public:
+ 	// Returns the value of a theme variable, or empty string if not defined.
+ 	std::string getVariable(const std::string& name) const;
+ 
++	std::vector<std::string> getExtraNames(const std::string& view, const std::string& type) const;
+ 	static std::vector<GuiComponent*> makeExtras(const std::shared_ptr<ThemeData>& theme, const std::string& view, Window* window);
+ 
+ 	static const std::shared_ptr<ThemeData>& getDefault();
+diff --git a/es-core/src/components/VideoComponent.cpp b/es-core/src/components/VideoComponent.cpp
+index b5a35ff..1329730 100644
+--- a/es-core/src/components/VideoComponent.cpp
++++ b/es-core/src/components/VideoComponent.cpp
+@@ -63,6 +63,8 @@ VideoComponent::VideoComponent(Window* window) :
+ 	mDisable(false),
+ 	mScreensaverMode(false),
+ 	mTargetIsMax(false),
++	mBackgroundMode(false),
++	mFadeTime(FADE_TIME_MS),
+ 	mTargetSize(0, 0)
+ {
+ 	// Setup the default configuration
+@@ -210,6 +212,14 @@ void VideoComponent::applyTheme(const std::shared_ptr<ThemeData>& theme, const s
+ 	if(elem->has("default"))
+ 		mConfig.defaultVideoPath = elem->get<std::string>("default");
+ 
++	// cygnus-video: fixed video set by the theme (system view extras)
++	if(elem->has("path"))
++		setVideo(elem->get<std::string>("path"));
++
++	// cygnus-video: semi-transparent video (0.0 - 1.0)
++	if(elem->has("opacity"))
++		setOpacity((unsigned char)(Math::clamp(elem->get<float>("opacity"), 0.0f, 1.0f) * 255.0f));
++
+ 	if((properties & ThemeFlags::DELAY) && elem->has("delay"))
+ 		mConfig.startDelay = (unsigned)(elem->get<float>("delay") * 1000.0f);
+ 
+@@ -294,9 +304,9 @@ void VideoComponent::update(int deltaTime)
+ 		if (mStartTime > ticks)
+ 		{
+ 			Uint32 diff = mStartTime - ticks;
+-			if (diff < FADE_TIME_MS)
++			if (diff < mFadeTime)
+ 			{
+-				mFadeIn = (float)diff / (float)FADE_TIME_MS;
++				mFadeIn = (float)diff / (float)mFadeTime;
+ 				return;
+ 			}
+ 		}
+@@ -304,7 +314,7 @@ void VideoComponent::update(int deltaTime)
+ 	// If the fade in is less than 1 then increment it
+ 	if (mFadeIn < 1.0f)
+ 	{
+-		mFadeIn += deltaTime / (float)FADE_TIME_MS;
++		mFadeIn += deltaTime / (float)mFadeTime;
+ 		if (mFadeIn > 1.0f)
+ 			mFadeIn = 1.0f;
+ 	}
+diff --git a/es-core/src/components/VideoComponent.h b/es-core/src/components/VideoComponent.h
+index cd2bf49..72e52fc 100644
+--- a/es-core/src/components/VideoComponent.h
++++ b/es-core/src/components/VideoComponent.h
+@@ -40,6 +40,12 @@ public:
+ 	// sets whether it's going to render in screensaver mode
+ 	void setScreensaverMode(bool isScreensaver);
+ 
++	// cygnus-video: background video of the system view
++	// (fades in through alpha instead of black, loops inside VLC)
++	void setBackgroundMode(bool background) { mBackgroundMode = background; mFadeTime = background ? 600 : 200; }
++	bool isBackgroundMode() const { return mBackgroundMode; }
++	void setFadeTime(unsigned ms) { mFadeTime = ms ? ms : 1; }
++
+ 	virtual void onShow() override;
+ 	virtual void onHide() override;
+ 	virtual void onScreenSaverActivate() override;
+@@ -109,6 +115,8 @@ protected:
+ 	bool							mScreensaverActive;
+ 	bool							mScreensaverMode;
+ 	bool							mTargetIsMax;
++	bool							mBackgroundMode;
++	unsigned						mFadeTime;
+ 
+ 	Configuration					mConfig;
+ };
+diff --git a/es-core/src/components/VideoVlcComponent.cpp b/es-core/src/components/VideoVlcComponent.cpp
+index cb00d55..7a8a5c8 100644
+--- a/es-core/src/components/VideoVlcComponent.cpp
++++ b/es-core/src/components/VideoVlcComponent.cpp
+@@ -94,14 +94,21 @@ static void unlock(void *data, void* /*id*/, void *const* /*p_pixels*/) {
+ }
+ 
+ // VLC wants to display a video frame.
+-static void display(void* /*data*/, void* /*id*/) {
+-	//Data to be displayed
++static void display(void* data, void* /*id*/) {
++	// cygnus-video: remember that a real frame is available
++	struct VideoContext *c = (struct VideoContext *)data;
++	if (c)
++		c->gotFrame = true;
+ }
+ 
+ VideoVlcComponent::VideoVlcComponent(Window* window, std::string subtitles) :
+ 	VideoComponent(window),
+ 	mMediaPlayer(nullptr),
+-	mMediaParsing(false)
++	mMediaParsing(false),
++	mStartFraction(-1.0f),
++	mNeededSecs(0.0f),
++	mCropFill(false),
++	mFailed(false)
+ {
+ 	mContext = nullptr;
+ 
+@@ -209,13 +216,36 @@ void VideoVlcComponent::render(const Transform4x4f& parentTrans)
+ 	if (mIsPlaying && mContext && mContext->valid)
+ 	{
+ 		const unsigned int fadeIn = (unsigned int)(Math::clamp(0.0f, mFadeIn, 1.0f) * 255.0f);
+-		const unsigned int color  = Renderer::convertColor((fadeIn << 24) | (fadeIn << 16) | (fadeIn << 8) | 255);
++		// cygnus-video: background videos fade in through alpha (no dip to black)
++		// and honour the theme <opacity>
++		const unsigned int alpha  = (fadeIn * (unsigned int)mOpacity) / 255;
++		const unsigned int color  = mBackgroundMode ?
++			Renderer::convertColor(0xFFFFFF00 | alpha) :
++			Renderer::convertColor((fadeIn << 24) | (fadeIn << 16) | (fadeIn << 8) | 255);
+ 		Renderer::Vertex   vertices[4];
+ 
+-		vertices[0] = { { 0.0f     , 0.0f      }, { 0.0f, 0.0f }, color };
+-		vertices[1] = { { 0.0f     , mSize.y() }, { 0.0f, 1.0f }, color };
+-		vertices[2] = { { mSize.x(), 0.0f      }, { 1.0f, 0.0f }, color };
+-		vertices[3] = { { mSize.x(), mSize.y() }, { 1.0f, 1.0f }, color };
++		// cygnus-video: optional centre crop so the video fills the box without distortion
++		float u0 = 0.0f, u1 = 1.0f, v0 = 0.0f, v1 = 1.0f;
++		if (mCropFill && mVideoWidth > 0 && mVideoHeight > 0 && mSize.x() > 0 && mSize.y() > 0)
++		{
++			const float videoRatio = (float)mVideoWidth / (float)mVideoHeight;
++			const float boxRatio   = mSize.x() / mSize.y();
++			if (videoRatio > boxRatio)
++			{
++				const float w = boxRatio / videoRatio;
++				u0 = (1.0f - w) * 0.5f; u1 = u0 + w;
++			}
++			else
++			{
++				const float h = videoRatio / boxRatio;
++				v0 = (1.0f - h) * 0.5f; v1 = v0 + h;
++			}
++		}
++
++		vertices[0] = { { 0.0f     , 0.0f      }, { u0, v0 }, color };
++		vertices[1] = { { 0.0f     , mSize.y() }, { u0, v1 }, color };
++		vertices[2] = { { mSize.x(), 0.0f      }, { u1, v0 }, color };
++		vertices[3] = { { mSize.x(), mSize.y() }, { u1, v1 }, color };
+ 
+ 		// round vertices
+ 		for(int i = 0; i < 4; ++i)
+@@ -243,6 +273,7 @@ void VideoVlcComponent::setupContext()
+ 		mContext->surface = SDL_CreateRGBSurface(SDL_SWSURFACE, (int)mVideoWidth, (int)mVideoHeight, 32, 0xff000000, 0x00ff0000, 0x0000ff00, 0x000000ff);
+ 		mContext->mutex = SDL_CreateMutex();
+ 		mContext->valid = true;
++		mContext->gotFrame = false;
+ 		resize();
+ 	}
+ }
+@@ -313,11 +344,20 @@ void VideoVlcComponent::startVideo()
+ 		{
+ 			// Set the video that we are going to be playing so we don't attempt to restart it
+ 			mPlayingVideoPath = mVideoPath;
++			mFailed = false;
+ 
+ 			// Open the media
+ 			mMedia = libvlc_media_new_path(mVLC, path.c_str());
+ 			if (mMedia)
+ 			{
++				// cygnus-video: let VLC loop background videos itself (no restart gap)
++				if (mBackgroundMode)
++				{
++					libvlc_media_add_option(mMedia, ":input-repeat=65535");
++					// background videos are always silent (and skipping audio saves CPU)
++					libvlc_media_add_option(mMedia, ":no-audio");
++				}
++
+ 				// Start async parse — we will poll for completion in handleParsing()
+ 				libvlc_media_parse_with_options(mMedia, libvlc_media_fetch_local, -1);
+ 				mMediaParsing = true;
+@@ -389,6 +429,22 @@ void VideoVlcComponent::onMediaParsed()
+ 		{
+ 			remove(getTitlePath().c_str());
+ 		}
++		// cygnus-video: start somewhere inside the video
++		if (mStartFraction >= 0.0f)
++		{
++			const libvlc_time_t durationMs = libvlc_media_get_duration(mMedia);
++			if (durationMs > 0)
++			{
++				const float usable = (float)durationMs / 1000.0f - mNeededSecs;
++				if (usable > 0.5f)
++				{
++					char option[64];
++					snprintf(option, sizeof(option), ":start-time=%.2f", Math::clamp(mStartFraction, 0.0f, 1.0f) * usable);
++					libvlc_media_add_option(mMedia, option);
++				}
++			}
++		}
++
+ 		PowerSaver::pause();
+ 		setupContext();
+ 
+@@ -405,6 +461,25 @@ void VideoVlcComponent::onMediaParsed()
+ 		mIsPlaying = true;
+ 		mFadeIn = 0.0f;
+ 	}
++	else
++	{
++		// cygnus-video: no usable video track (damaged file, unknown format...)
++		mFailed = true;
++	}
++}
++
++bool VideoVlcComponent::hasFrame() const
++{
++	return mIsPlaying && mContext && mContext->valid && mContext->gotFrame;
++}
++
++bool VideoVlcComponent::hasFailed() const
++{
++	if (mFailed)
++		return true;
++	if (mMediaPlayer && libvlc_media_player_get_state(mMediaPlayer) == libvlc_Error)
++		return true;
++	return false;
+ }
+ 
+ void VideoVlcComponent::stopVideo()
+diff --git a/es-core/src/components/VideoVlcComponent.h b/es-core/src/components/VideoVlcComponent.h
+index bf7182d..412ad5f 100644
+--- a/es-core/src/components/VideoVlcComponent.h
++++ b/es-core/src/components/VideoVlcComponent.h
+@@ -19,6 +19,7 @@ struct VideoContext {
+ 	SDL_Surface*		surface;
+ 	SDL_mutex*			mutex;
+ 	bool				valid;
++	volatile bool		gotFrame;	// cygnus-video: at least one decoded frame
+ };
+ 
+ class VideoVlcComponent : public VideoComponent
+@@ -33,6 +34,16 @@ class VideoVlcComponent : public VideoComponent
+ 	};
+ 
+ public:
++	// cygnus-video: live playlist helpers
++	// start at a random point: fraction (0-1) of (duration - neededSecs); < 0 = from the start
++	void setStartFraction(float fraction, float neededSecs) { mStartFraction = fraction; mNeededSecs = neededSecs; }
++	// crop the video to fill the component instead of stretching it
++	void setCropFill(bool crop) { mCropFill = crop; }
++	// a frame has been decoded and can be shown
++	bool hasFrame() const;
++	// the file could not be opened or played (damaged, no video track...)
++	bool hasFailed() const;
++
+ 	static void setupVLC(std::string subtitles);
+ 
+ 	VideoVlcComponent(Window* window, std::string subtitles);
+@@ -93,6 +104,10 @@ private:
+ 	libvlc_media_t*					mMedia;
+ 	libvlc_media_player_t*			mMediaPlayer;
+ 	VideoContext*				mContext;
++	float						mStartFraction;
++	float						mNeededSecs;
++	bool						mCropFill;
++	bool						mFailed;
+ 	std::shared_ptr<TextureResource> mTexture;
+ 	bool							mMediaParsing;
+ };
