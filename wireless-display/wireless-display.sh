@@ -82,20 +82,57 @@ set_mode() {                                 # off | on | tv
 }
 
 # ----------------------------------------------------------------- menu
-D=(dialog --backtitle "Wireless display")
-say() { "${D[@]}" --title "$1" --msgbox "$2" 0 66; }
-help_tv() {
-  say "Connect a TV" "1. On the TV, install the Moonlight app.\n\n2. Here, choose: Console screen + TV.\n\n3. Open Moonlight on the TV and pick $(hostname).\nNot listed? Add this address: $(address)\n\n4. The TV shows a 4-digit PIN. On a phone or computer, open\nhttps://$(address):47990\nlog in, open the PIN page and type it.\n\n5. In Moonlight, start Desktop.\n\nSteps 3 and 4 are needed only once per TV."
+# Texts follow the EmulationStation language (UI settings > Language). "\n" is
+# turned into a line break by dialog; @HOST@ and @IP@ are filled in below.
+ES_SETTINGS=/opt/retropie/configs/all/emulationstation/es_settings.cfg
+texts() {
+  local l; l=$(sed -n 's/.*name="Language" value="\([^"]*\)".*/\1/p' "$ES_SETTINGS" 2>/dev/null | head -1)
+  if [ "$l" = fr ]; then
+    T_TITLE="Écran sans fil"; T_BACK="Retour"; T_YES="Oui"; T_NO="Non"; T_EXIT="Fermer"
+    T_OFF="Écran de la console seulement (diffusion coupée)"; T_ON="Écran de la console + téléviseur"
+    T_TV="Téléviseur seulement (écran de la console éteint)"; T_HOWTO="Connecter un téléviseur"; T_CONNECT_TITLE="Connecter un téléviseur"; T_SHOWLOG="Voir le journal"
+    T_NOW_OFF="écran de la console seulement"; T_NOW_ON="écran de la console + téléviseur"; T_NOW_TV="téléviseur seulement"
+    T_NOW_STOP="la diffusion s'est arrêtée d'elle-même, choisissez de nouveau un mode"
+    T_NOW="Maintenant :"; T_ADDR="Adresse de la console :"
+    T_BACKSOON="L'image revient sur la console dans environ 10 secondes."; T_WAIT="Un instant..."
+    T_STARTED="Diffusion activée"; T_STARTED_MSG="Sur le téléviseur, ouvrez Moonlight, choisissez @HOST@, puis Desktop.\n\nPremière fois avec ce téléviseur ? Voir : Connecter un téléviseur."
+    T_STOPPED="Diffusion coupée"; T_STOPPED_MSG="L'image et le son sont sur la console."
+    T_FAILED="La diffusion n'a pas démarré"; T_FAILED_MSG="Voir : Voir le journal."
+    T_TVONLY="Téléviseur seulement"
+    T_TVONLY_MSG="L'écran de la console s'éteint et l'image passe au téléviseur dans environ 10 secondes.\n\nConnectez Moonlight au moins une fois avec « Écran de la console + téléviseur » avant d'utiliser ce mode.\n\nPour revenir : menu RetroPie sur le téléviseur, Écran sans fil, option 1.\nPas d'image sur le téléviseur ? Redémarrez la console : elle démarre toujours sur son propre écran.\n\nContinuer ?"
+    T_LOG="Journal"; T_LOG_EMPTY="Rien pour l'instant."
+    T_CONNECT="1. Sur le téléviseur, installez l'application Moonlight.\n\n2. Ici, choisissez : Écran de la console + téléviseur.\n\n3. Ouvrez Moonlight sur le téléviseur et choisissez @HOST@.\nAbsente de la liste ? Ajoutez cette adresse : @IP@\n\n4. Le téléviseur affiche un NIP à 4 chiffres. Sur un téléphone ou un ordinateur, ouvrez\nhttps://@IP@:47990\nconnectez-vous, ouvrez la page PIN et tapez-le.\n\n5. Dans Moonlight, lancez Desktop.\n\nLes étapes 3 et 4 ne se font qu'une fois par téléviseur."
+  else
+    T_TITLE="Wireless display"; T_BACK="Back"; T_YES="Yes"; T_NO="No"; T_EXIT="EXIT"
+    T_OFF="Console screen only (streaming off)"; T_ON="Console screen + TV"
+    T_TV="TV only (console screen off)"; T_HOWTO="How to connect a TV"; T_CONNECT_TITLE="Connect a TV"; T_SHOWLOG="Show the log"
+    T_NOW_OFF="console screen only"; T_NOW_ON="console screen + TV"; T_NOW_TV="TV only"
+    T_NOW_STOP="streaming stopped by itself, choose a mode again"
+    T_NOW="Now:"; T_ADDR="Console address:"
+    T_BACKSOON="The picture comes back to the console in about 10 seconds."; T_WAIT="One moment..."
+    T_STARTED="Streaming is on"; T_STARTED_MSG="On the TV, open Moonlight, pick @HOST@, then Desktop.\n\nFirst time with this TV? See: How to connect a TV."
+    T_STOPPED="Streaming is off"; T_STOPPED_MSG="The picture and the sound are on the console."
+    T_FAILED="Streaming did not start"; T_FAILED_MSG="See: Show the log."
+    T_TVONLY="TV only"
+    T_TVONLY_MSG="The console screen goes dark and the picture moves to the TV in about 10 seconds.\n\nConnect Moonlight at least once with 'Console screen + TV' before using this mode.\n\nTo come back: RetroPie menu on the TV, Wireless display, option 1.\nNo picture on the TV? Restart the console: it always starts on its own screen.\n\nContinue?"
+    T_LOG="Log"; T_LOG_EMPTY="Nothing yet."
+    T_CONNECT="1. On the TV, install the Moonlight app.\n\n2. Here, choose: Console screen + TV.\n\n3. Open Moonlight on the TV and pick @HOST@.\nNot listed? Add this address: @IP@\n\n4. The TV shows a 4-digit PIN. On a phone or computer, open\nhttps://@IP@:47990\nlog in, open the PIN page and type it.\n\n5. In Moonlight, start Desktop.\n\nSteps 3 and 4 are needed only once per TV."
+  fi
+  D=(dialog --backtitle "$T_TITLE")
 }
+fill() { local t=${1//@HOST@/$(hostname)}; printf '%s' "${t//@IP@/$(address)}"; }
+say() { "${D[@]}" --title "$1" --msgbox "$(fill "$2")" 0 66; }
+help_tv() { say "$T_CONNECT_TITLE" "$T_CONNECT"; }
 menu() {
   local m now c opt rc t esc_t=0 esc_n=0 last=1
+  texts
   while true; do
     m=$(mode); [ "$m" != off ] && ! running sunshine && m=stopped
-    case $m in off) now="console screen only";; on) now="console screen + TV";; tv) now="TV only";; *) now="streaming stopped by itself, choose a mode again";; esac
-    opt=(1 "Console screen only (streaming off)" 2 "Console screen + TV")
-    [ -n "$CONSOLE" ] && [ -n "$TV" ] && opt+=(3 "TV only (console screen off)")
-    opt+=(4 "How to connect a TV" 5 "Show the log")
-    c=$("${D[@]}" --title "Wireless display" --cancel-label "Back" --default-item "$last" --menu "Now: $now\nConsole address: $(address)" 16 66 6 "${opt[@]}" 3>&1 1>&2 2>&3); rc=$?
+    case $m in off) now="$T_NOW_OFF";; on) now="$T_NOW_ON";; tv) now="$T_NOW_TV";; *) now="$T_NOW_STOP";; esac
+    opt=(1 "$T_OFF" 2 "$T_ON")
+    [ -n "$CONSOLE" ] && [ -n "$TV" ] && opt+=(3 "$T_TV")
+    opt+=(4 "$T_HOWTO" 5 "$T_SHOWLOG")
+    c=$("${D[@]}" --title "$T_TITLE" --cancel-label "$T_BACK" --default-item "$last" --menu "$T_NOW $now\n$T_ADDR $(address)" 16 66 6 "${opt[@]}" 3>&1 1>&2 2>&3); rc=$?
     case $rc in
       0) last=$c;;
       1) return;;                                 # Back
@@ -108,19 +145,19 @@ menu() {
       1|2)
         local new=off; [ "$c" = 2 ] && new=on
         if [ "$(mode)" = tv ]; then
-          "${D[@]}" --infobox "The picture comes back to the console in about 10 seconds." 5 66
+          "${D[@]}" --infobox "$T_BACKSOON" 5 66
           bg "$ME" _switch $new; sleep 2; return
         fi
-        "${D[@]}" --infobox "One moment..." 3 30
+        "${D[@]}" --infobox "$T_WAIT" 3 30
         if set_mode $new; then
-          if [ $new = on ]; then say "Streaming is on" "On the TV, open Moonlight, pick $(hostname), then Desktop.\n\nFirst time with this TV? See: How to connect a TV."
-          else say "Streaming is off" "The picture and the sound are on the console."; fi
-        else say "Streaming did not start" "See: Show the log."; fi;;
+          if [ $new = on ]; then say "$T_STARTED" "$T_STARTED_MSG"
+          else say "$T_STOPPED" "$T_STOPPED_MSG"; fi
+        else say "$T_FAILED" "$T_FAILED_MSG"; fi;;
       3)
-        "${D[@]}" --title "TV only" --yesno "The console screen goes dark and the picture moves to the TV in about 10 seconds.\n\nConnect Moonlight at least once with 'Console screen + TV' before using this mode.\n\nTo come back: RetroPie menu on the TV, Wireless display, option 1.\nNo picture on the TV? Restart the console: it always starts on its own screen.\n\nContinue?" 0 66 || continue
+        "${D[@]}" --title "$T_TVONLY" --yes-label "$T_YES" --no-label "$T_NO" --yesno "$T_TVONLY_MSG" 0 66 || continue
         bg "$ME" _switch tv; sleep 2; return;;
       4) help_tv;;
-      5) if [ -s "$LOG" ]; then tail -n 200 "$LOG" > "$LOG.txt"; "${D[@]}" --title "Log" --textbox "$LOG.txt" 20 76; else say "Log" "Nothing yet."; fi;;
+      5) if [ -s "$LOG" ]; then tail -n 200 "$LOG" > "$LOG.txt"; "${D[@]}" --title "$T_LOG" --exit-label "$T_EXIT" --textbox "$LOG.txt" 20 76; else say "$T_LOG" "$T_LOG_EMPTY"; fi;;
     esac
   done
 }

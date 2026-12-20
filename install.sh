@@ -5,10 +5,11 @@
 #   ./install.sh 50       run one step (again)
 cd "$(dirname "$0")" || exit 1
 STATE="$HOME/.pi5-handheld-steps"; touch "$STATE"
-STEPS=(10-system 20-hardware 30-retropie 40-emulators 50-settings 60-wireless-display 70-background-music 80-carousel-videos 90-check)
+STEPS=(10-system 20-hardware 30-retropie 40-emulators 50-settings 60-wireless-display 70-background-music 80-carousel-videos 85-language 90-check)
 TEXT=("System, Mesa from backports, boot settings, then REBOOT" "Fan, amplifier, sound" "RetroPie, extra modules, theme (hours)"
       "Every emulator the console had (hours)" "My settings" "Wireless display" "Background music"
-      "Game videos in the system carousel (about 15 min)" "Check everything")
+      "Game videos in the system carousel (about 15 min)"
+      "EmulationStation in French (about 15 min)" "Check everything")
 run() {
   echo "### $1"
   if bash "scripts/$1.sh"; then grep -qx "$1" "$STATE" || echo "$1" >> "$STATE"

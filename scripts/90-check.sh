@@ -40,3 +40,8 @@ say "Game videos in the carousel"
 t "EmulationStation with the videoplaylist patch" 'grep -q videoplaylist /opt/retropie/supplementary/emulationstation/emulationstation' "step 80 (again after a RetroPie update of EmulationStation)"
 t "copy of the original EmulationStation" '[ -d /opt/retropie/supplementary/emulationstation.before-video ] || [ -d /opt/retropie/supplementary/emulationstation.bak-avant-video ]' "step 80"
 t "theme cygnus-bleu-flammes-video" 'grep -q videoplaylist $HOME_PI/.emulationstation/themes/cygnus-bleu-flammes-video/common.xml' "step 80"
+
+say "EmulationStation in French"
+t "EmulationStation with the language patch" 'grep -qa es-language-patch-1 /opt/retropie/supplementary/emulationstation/emulationstation' "step 85 (again after a RetroPie update of EmulationStation)"
+t "French language file" '[ -s /opt/retropie/configs/all/emulationstation/lang/fr.ini ]' "step 85"
+t "interface language set" 'grep -q "name=\"Language\" value=\"fr\"" /opt/retropie/configs/all/emulationstation/es_settings.cfg' "step 85, or Main menu > UI settings > Language"
