@@ -1,0 +1,2010 @@
+diff --git a/es-app/src/CollectionSystemManager.cpp b/es-app/src/CollectionSystemManager.cpp
+index 440abf7..1f185ae 100644
+--- a/es-app/src/CollectionSystemManager.cpp
++++ b/es-app/src/CollectionSystemManager.cpp
+@@ -1,5 +1,7 @@
+ #include "CollectionSystemManager.h"
+ 
++#include "LocaleES.h"
++
+ #include "components/TextListComponent.h"
+ #include "guis/GuiInfoPopup.h"
+ #include "utils/FileSystemUtil.h"
+@@ -458,7 +460,7 @@ void CollectionSystemManager::setEditMode(std::string collectionName, bool quiet
+ 	mEditingCollectionSystemData = sysData;
+ 
+ 	if (!quiet) {
+-		GuiInfoPopup* s = new GuiInfoPopup(mWindow, "Editing the '" + Utils::String::toUpper(collectionName) + "' Collection. Add/remove games with Y.", 8000);
++		GuiInfoPopup* s = new GuiInfoPopup(mWindow, trf("Editing the '%1' Collection. Add/remove games with Y.", { Utils::String::toUpper(tr(collectionName)) }), 8000);
+ 		mWindow->setInfoPopup(s);
+ 	}
+ }
+@@ -466,7 +468,7 @@ void CollectionSystemManager::setEditMode(std::string collectionName, bool quiet
+ void CollectionSystemManager::exitEditMode(bool quiet)
+ {
+ 	if (!quiet) {
+-		GuiInfoPopup* s = new GuiInfoPopup(mWindow, "Finished editing the '" +  Utils::String::toUpper(mEditingCollection) + "' Collection.", 4000);
++		GuiInfoPopup* s = new GuiInfoPopup(mWindow, trf("Finished editing the '%1' Collection.", { Utils::String::toUpper(tr(mEditingCollection)) }), 4000);
+ 		mWindow->setInfoPopup(s);
+ 	}
+ 	if (mIsEditingCustom) {
+@@ -576,11 +578,11 @@ bool CollectionSystemManager::toggleGameInCollection(FileData* file)
+ 		}
+ 		if (adding)
+ 		{
+-			s = new GuiInfoPopup(mWindow, "Added '" + Utils::String::removeParenthesis(name) + "' to '" + Utils::String::toUpper(sysName) + "'", 4000);
++			s = new GuiInfoPopup(mWindow, trf("Added '%1' to '%2'", { Utils::String::removeParenthesis(name), Utils::String::toUpper(tr(sysName)) }), 4000);
+ 		}
+ 		else
+ 		{
+-			s = new GuiInfoPopup(mWindow, "Removed '" + Utils::String::removeParenthesis(name) + "' from '" + Utils::String::toUpper(sysName) + "'", 4000);
++			s = new GuiInfoPopup(mWindow, trf("Removed '%1' from '%2'", { Utils::String::removeParenthesis(name), Utils::String::toUpper(tr(sysName)) }), 4000);
+ 		}
+ 
+ 		mWindow->setInfoPopup(s);
+@@ -1306,8 +1308,8 @@ bool CollectionSystemManager::includeFileInAutoCollections(FileData* file)
+ bool CollectionSystemManager::needDoublePress(int presscount) {
+ 	if (Settings::getInstance()->getBool("DoublePressRemovesFromFavs") && presscount < 2)
+ 	{
+-		GuiInfoPopup* toast = new GuiInfoPopup(mWindow, "Press again to remove from '" + Utils::String::toUpper(mEditingCollection)
+-		+ "'", DOUBLE_PRESS_DETECTION_DURATION, 100, 200);
++		GuiInfoPopup* toast = new GuiInfoPopup(mWindow, trf("Press again to remove from '%1'", { Utils::String::toUpper(tr(mEditingCollection)) }),
++		DOUBLE_PRESS_DETECTION_DURATION, 100, 200);
+ 		mWindow->setInfoPopup(toast);
+ 		return true;
+ 	}
+diff --git a/es-app/src/FileData.cpp b/es-app/src/FileData.cpp
+index 1aa4f0f..818e3f0 100644
+--- a/es-app/src/FileData.cpp
++++ b/es-app/src/FileData.cpp
+@@ -8,6 +8,7 @@
+ #include "FileFilterIndex.h"
+ #include "FileSorts.h"
+ #include "InputManager.h"
++#include "LocaleES.h"
+ #include "Log.h"
+ #include "MameNames.h"
+ #include "platform.h"
+@@ -80,6 +81,11 @@ const std::string FileData::getThumbnailPath() const
+ 	return thumbnail;
+ }
+ 
++std::string FileData::menuText(const std::string& text) const
++{
++	return (mSystem != nullptr && !mSystem->isGameSystem()) ? tr(text) : text;
++}
++
+ const std::string& FileData::getName()
+ {
+ 	return metadata.get("name");
+diff --git a/es-app/src/FileData.h b/es-app/src/FileData.h
+index e075775..3bbcd39 100644
+--- a/es-app/src/FileData.h
++++ b/es-app/src/FileData.h
+@@ -73,6 +73,10 @@ public:
+ 	// As above, but also remove parenthesis
+ 	std::string getCleanName() const;
+ 
++	// RetroPie menu entries (the "retropie" system) are interface text: their names and
++	// descriptions follow the interface language. Game names are never translated.
++	std::string menuText(const std::string& text) const;
++
+ 	void launchGame(Window* window);
+ 
+ 	typedef bool ComparisonFunction(const FileData* a, const FileData* b);
+diff --git a/es-app/src/SystemData.cpp b/es-app/src/SystemData.cpp
+index 49f58e1..0a88c01 100644
+--- a/es-app/src/SystemData.cpp
++++ b/es-app/src/SystemData.cpp
+@@ -1,5 +1,7 @@
+ #include "SystemData.h"
+ 
++#include "LocaleES.h"
++
+ #include "utils/FileSystemUtil.h"
+ #include "CollectionSystemManager.h"
+ #include "FileFilterIndex.h"
+@@ -375,14 +377,14 @@ bool SystemData::loadConfig(Window* window)
+ 		delete pThreadPool;
+ 
+ 		if (window != NULL)
+-			window->renderLoadingScreen("Favorites", systemCount == 0 ? 0 : currentSystem / systemCount);
++			window->renderLoadingScreen(tr("Favorites"), systemCount == 0 ? 0 : currentSystem / systemCount);
+ 
+ 		CollectionSystemManager::get()->updateSystemsList();
+ 	}
+ 	else
+ 	{
+ 		if (window != NULL)
+-			window->renderLoadingScreen("Favorites", systemCount == 0 ? 0 : currentSystem / systemCount);
++			window->renderLoadingScreen(tr("Favorites"), systemCount == 0 ? 0 : currentSystem / systemCount);
+ 
+ 		CollectionSystemManager::get()->loadCollectionSystems();
+ 	}
+diff --git a/es-app/src/components/ScraperSearchComponent.cpp b/es-app/src/components/ScraperSearchComponent.cpp
+index 752c4a8..0786e6b 100644
+--- a/es-app/src/components/ScraperSearchComponent.cpp
++++ b/es-app/src/components/ScraperSearchComponent.cpp
+@@ -1,5 +1,7 @@
+ #include "components/ScraperSearchComponent.h"
+ 
++#include "LocaleES.h"
++
+ #include "components/ComponentList.h"
+ #include "components/DateTimeEditComponent.h"
+ #include "components/ImageComponent.h"
+@@ -50,12 +52,12 @@ ScraperSearchComponent::ScraperSearchComponent(Window* window, SearchType type)
+ 	mMD_Genre = std::make_shared<TextComponent>(mWindow, "", font, mdColor);
+ 	mMD_Players = std::make_shared<TextComponent>(mWindow, "", font, mdColor);
+ 
+-	mMD_Pairs.push_back(MetaDataPair(std::make_shared<TextComponent>(mWindow, "RATING:", font, mdLblColor), mMD_Rating, false));
+-	mMD_Pairs.push_back(MetaDataPair(std::make_shared<TextComponent>(mWindow, "RELEASED:", font, mdLblColor), mMD_ReleaseDate));
+-	mMD_Pairs.push_back(MetaDataPair(std::make_shared<TextComponent>(mWindow, "DEVELOPER:", font, mdLblColor), mMD_Developer));
+-	mMD_Pairs.push_back(MetaDataPair(std::make_shared<TextComponent>(mWindow, "PUBLISHER:", font, mdLblColor), mMD_Publisher));
+-	mMD_Pairs.push_back(MetaDataPair(std::make_shared<TextComponent>(mWindow, "GENRE:", font, mdLblColor), mMD_Genre));
+-	mMD_Pairs.push_back(MetaDataPair(std::make_shared<TextComponent>(mWindow, "PLAYERS:", font, mdLblColor), mMD_Players));
++	mMD_Pairs.push_back(MetaDataPair(std::make_shared<TextComponent>(mWindow, tr("RATING:"), font, mdLblColor), mMD_Rating, false));
++	mMD_Pairs.push_back(MetaDataPair(std::make_shared<TextComponent>(mWindow, tr("RELEASED:"), font, mdLblColor), mMD_ReleaseDate));
++	mMD_Pairs.push_back(MetaDataPair(std::make_shared<TextComponent>(mWindow, tr("DEVELOPER:"), font, mdLblColor), mMD_Developer));
++	mMD_Pairs.push_back(MetaDataPair(std::make_shared<TextComponent>(mWindow, tr("PUBLISHER:"), font, mdLblColor), mMD_Publisher));
++	mMD_Pairs.push_back(MetaDataPair(std::make_shared<TextComponent>(mWindow, tr("GENRE:"), font, mdLblColor), mMD_Genre));
++	mMD_Pairs.push_back(MetaDataPair(std::make_shared<TextComponent>(mWindow, tr("PLAYERS:"), font, mdLblColor), mMD_Players));
+ 
+ 	mMD_Grid = std::make_shared<ComponentGrid>(mWindow, Vector2i(2, (int)mMD_Pairs.size()*2 - 1));
+ 	unsigned int i = 0;
+@@ -240,7 +242,7 @@ void ScraperSearchComponent::onSearchDone(const std::vector<ScraperSearchResult>
+ 		else
+ 		{
+ 			ComponentListRow row;
+-			row.addElement(std::make_shared<TextComponent>(mWindow, "NO GAMES FOUND - SKIP", font, color), true);
++			row.addElement(std::make_shared<TextComponent>(mWindow, tr("NO GAMES FOUND - SKIP"), font, color), true);
+ 
+ 			if(mSkipCallback)
+ 				row.makeAcceptInputHandler(mSkipCallback);
+diff --git a/es-app/src/guis/GuiCollectionSystemsOptions.cpp b/es-app/src/guis/GuiCollectionSystemsOptions.cpp
+index 1019e70..9247ce7 100644
+--- a/es-app/src/guis/GuiCollectionSystemsOptions.cpp
++++ b/es-app/src/guis/GuiCollectionSystemsOptions.cpp
+@@ -1,5 +1,7 @@
+ #include <fstream>
+ 
++#include "LocaleES.h"
++
+ #include "guis/GuiCollectionSystemsOptions.h"
+ 
+ #include "components/OptionListComponent.h"
+@@ -32,7 +34,7 @@ void GuiCollectionSystemsOptions::initializeMenu()
+ 	ComponentListRow row;
+ 	if(CollectionSystemManager::get()->isEditing())
+ 	{
+-		row.addElement(std::make_shared<TextComponent>(mWindow, "FINISH EDITING '" + Utils::String::toUpper(CollectionSystemManager::get()->getEditingCollection()) + "' COLLECTION", Font::get(FONT_SIZE_MEDIUM), 0x777777FF), true);
++		row.addElement(std::make_shared<TextComponent>(mWindow, trf("FINISH EDITING '%1' COLLECTION", { Utils::String::toUpper(CollectionSystemManager::get()->getEditingCollection()) }), Font::get(FONT_SIZE_MEDIUM), 0x777777FF), true);
+ 		row.makeAcceptInputHandler(std::bind(&GuiCollectionSystemsOptions::exitEditMode, this));
+ 		mMenu.addRow(row);
+ 	}
+@@ -66,7 +68,7 @@ void GuiCollectionSystemsOptions::initializeMenu()
+ 			});
+ 		}
+ 
+-		row.addElement(std::make_shared<TextComponent>(mWindow, "CREATE NEW CUSTOM COLLECTION", Font::get(FONT_SIZE_MEDIUM), 0x777777FF), true);
++		row.addElement(std::make_shared<TextComponent>(mWindow, tr("CREATE NEW CUSTOM COLLECTION"), Font::get(FONT_SIZE_MEDIUM), 0x777777FF), true);
+ 		auto createCustomCollection = [this](const std::string& newVal) {
+ 			std::string name = newVal;
+ 			// we need to store the first Gui and remove it, as it'll be deleted by the actual Gui
+@@ -103,7 +105,7 @@ void GuiCollectionSystemsOptions::initializeMenu()
+ 	defaultScreenSaverCollection = std::make_shared< OptionListComponent<std::string> >(mWindow, "ADD/REMOVE GAMES WHILE SCREENSAVER TO", false);
+ 	// Add default option
+ 	std::string defaultScreenSaverCollectionName = Settings::getInstance()->getString("DefaultScreenSaverCollection");
+-	defaultScreenSaverCollection->add("<DEFAULT>", "", defaultScreenSaverCollectionName == "");
++	defaultScreenSaverCollection->add(tr("<DEFAULT>"), "", defaultScreenSaverCollectionName == "");
+ 
+ 	std::map<std::string, CollectionSystemData> customSystems = CollectionSystemManager::get()->getCustomCollectionSystems();
+ 	// add all enabled Custom Systems
+@@ -126,7 +128,7 @@ void GuiCollectionSystemsOptions::addEntry(const char* name, unsigned int color,
+ 
+ 	// populate the list
+ 	ComponentListRow row;
+-	row.addElement(std::make_shared<TextComponent>(mWindow, name, font, color), true);
++	row.addElement(std::make_shared<TextComponent>(mWindow, tr(name), font, color), true);
+ 
+ 	if(add_arrow)
+ 	{
+@@ -146,7 +148,7 @@ void GuiCollectionSystemsOptions::createCollection(std::string inName)
+ 
+ 	SystemData* newSys = collSysMgr->addNewCustomCollection(name, true);
+ 	if (!collSysMgr->saveCustomCollection(newSys)) {
+-		GuiInfoPopup* s = new GuiInfoPopup(mWindow, "Failed creating '" + Utils::String::toUpper(name) + "' Collection. See log for details.", 8000);
++		GuiInfoPopup* s = new GuiInfoPopup(mWindow, trf("Failed creating '%1' Collection. See log for details.", { Utils::String::toUpper(name) }), 8000);
+ 		mWindow->setInfoPopup(s);
+ 		return;
+ 	}
+@@ -188,7 +190,7 @@ void GuiCollectionSystemsOptions::addSystemsToMenu()
+ 	// add Auto Systems
+ 	for(std::map<std::string, CollectionSystemData>::const_iterator it = autoSystems.cbegin() ; it != autoSystems.cend() ; it++ )
+ 	{
+-		autoOptionList->add(it->second.decl.longName, it->second.decl.name, it->second.isEnabled);
++		autoOptionList->add(tr(it->second.decl.longName), it->second.decl.name, it->second.isEnabled);
+ 	}
+ 	mMenu.addWithLabel("AUTOMATIC GAME COLLECTIONS", autoOptionList);
+ 
+diff --git a/es-app/src/guis/GuiFastSelect.cpp b/es-app/src/guis/GuiFastSelect.cpp
+index 4912c70..05f1e9f 100644
+--- a/es-app/src/guis/GuiFastSelect.cpp
++++ b/es-app/src/guis/GuiFastSelect.cpp
+@@ -1,5 +1,7 @@
+ #include "guis/GuiFastSelect.h"
+ 
++#include "LocaleES.h"
++
+ #include "views/gamelist/IGameListView.h"
+ #include "FileSorts.h"
+ #include "SystemData.h"
+@@ -125,7 +127,7 @@ void GuiFastSelect::scroll()
+ void GuiFastSelect::updateSortText()
+ {
+ 	std::stringstream ss;
+-	ss << "<- " << FileSorts::SortTypes.at(mSortId).description << " ->";
++	ss << "<- " << tr(FileSorts::SortTypes.at(mSortId).description) << " ->";
+ 	mSortText.setText(ss.str());
+ }
+ 
+diff --git a/es-app/src/guis/GuiGamelistFilter.cpp b/es-app/src/guis/GuiGamelistFilter.cpp
+index f7a68b6..888d4c0 100644
+--- a/es-app/src/guis/GuiGamelistFilter.cpp
++++ b/es-app/src/guis/GuiGamelistFilter.cpp
+@@ -1,5 +1,7 @@
+ #include "guis/GuiGamelistFilter.h"
+ 
++#include "LocaleES.h"
++
+ #include "components/OptionListComponent.h"
+ #include "views/UIModeController.h"
+ #include "SystemData.h"
+@@ -21,7 +23,7 @@ void GuiGamelistFilter::initializeMenu()
+ 
+ 	// show filtered menu
+ 	row.elements.clear();
+-	row.addElement(std::make_shared<TextComponent>(mWindow, "RESET ALL FILTERS", Font::get(FONT_SIZE_MEDIUM), 0x777777FF), true);
++	row.addElement(std::make_shared<TextComponent>(mWindow, tr("RESET ALL FILTERS"), Font::get(FONT_SIZE_MEDIUM), 0x777777FF), true);
+ 	row.makeAcceptInputHandler(std::bind(&GuiGamelistFilter::resetAllFilters, this));
+ 	mMenu.addRow(row);
+ 	row.elements.clear();
+@@ -72,7 +74,9 @@ void GuiGamelistFilter::addFiltersToMenu()
+ 		optionList = std::make_shared< OptionListComponent<std::string> >(mWindow, menuLabel, true);
+ 		for(auto it: *allKeys)
+ 		{
+-			optionList->add(it.first, it.first, mFilterIndex->isKeyBeingFilteredBy(it.first, type));
++			// only the index's own words are translated, never genres or names from the game lists
++			const bool word = it.first == "TRUE" || it.first == "FALSE" || it.first == "UNKNOWN";
++			optionList->add(word ? tr(it.first) : it.first, it.first, mFilterIndex->isKeyBeingFilteredBy(it.first, type));
+ 		}
+ 		if (allKeys->size() > 0)
+ 			mMenu.addWithLabel(menuLabel, optionList);
+diff --git a/es-app/src/guis/GuiGamelistOptions.cpp b/es-app/src/guis/GuiGamelistOptions.cpp
+index 436b131..5f6df13 100644
+--- a/es-app/src/guis/GuiGamelistOptions.cpp
++++ b/es-app/src/guis/GuiGamelistOptions.cpp
+@@ -1,5 +1,7 @@
+ #include "GuiGamelistOptions.h"
+ 
++#include "LocaleES.h"
++
+ #include "guis/GuiGamelistFilter.h"
+ #include "scrapers/Scraper.h"
+ #include "views/gamelist/IGameListView.h"
+@@ -60,7 +62,7 @@ GuiGamelistOptions::GuiGamelistOptions(Window* window, SystemData* system) : Gui
+ 				}
+ 			}
+ 
+-			row.addElement(std::make_shared<TextComponent>(mWindow, "JUMP TO ...", Font::get(FONT_SIZE_MEDIUM), 0x777777FF), true);
++			row.addElement(std::make_shared<TextComponent>(mWindow, tr("JUMP TO ..."), Font::get(FONT_SIZE_MEDIUM), 0x777777FF), true);
+ 			row.addElement(mJumpToLetterList, false);
+ 			row.input_handler = [&](InputConfig* config, Input input) {
+ 				if(config->isMappedTo("a", input) && input.value)
+@@ -85,7 +87,7 @@ GuiGamelistOptions::GuiGamelistOptions(Window* window, SystemData* system) : Gui
+ 
+ 		if (!rpConfigSelected && useGamelistMedia && (!collectionsSelected || collectionsSelected && file->getType() == GAME)) {
+ 			row.elements.clear();
+-			row.addElement(std::make_shared<TextComponent>(mWindow, "LAUNCH SYSTEM SCREENSAVER", Font::get(FONT_SIZE_MEDIUM), 0x777777FF), true);
++			row.addElement(std::make_shared<TextComponent>(mWindow, tr("LAUNCH SYSTEM SCREENSAVER"), Font::get(FONT_SIZE_MEDIUM), 0x777777FF), true);
+ 			row.makeAcceptInputHandler(std::bind(&GuiGamelistOptions::launchSystemScreenSaver, this));
+ 			mMenu.addRow(row);
+ 		}
+@@ -95,7 +97,7 @@ GuiGamelistOptions::GuiGamelistOptions(Window* window, SystemData* system) : Gui
+ 		for(unsigned int i = 0; i < FileSorts::SortTypes.size(); i++)
+ 		{
+ 			const FileData::SortType& sort = FileSorts::SortTypes.at(i);
+-			mListSort->add(sort.description, &sort, sort.description == currentSort);
++			mListSort->add(tr(sort.description), &sort, sort.description == currentSort);
+ 		}
+ 
+ 		mMenu.addWithLabel("SORT GAMES BY", mListSort);
+@@ -106,7 +108,7 @@ GuiGamelistOptions::GuiGamelistOptions(Window* window, SystemData* system) : Gui
+ 	if(!Settings::getInstance()->getBool("ForceDisableFilters"))
+ 	{
+ 		row.elements.clear();
+-		row.addElement(std::make_shared<TextComponent>(mWindow, "FILTER GAMELIST", Font::get(FONT_SIZE_MEDIUM), 0x777777FF), true);
++		row.addElement(std::make_shared<TextComponent>(mWindow, tr("FILTER GAMELIST"), Font::get(FONT_SIZE_MEDIUM), 0x777777FF), true);
+ 		row.addElement(makeArrow(mWindow), false);
+ 		row.makeAcceptInputHandler(std::bind(&GuiGamelistOptions::openGamelistFilter, this));
+ 		mMenu.addRow(row);
+@@ -119,7 +121,7 @@ GuiGamelistOptions::GuiGamelistOptions(Window* window, SystemData* system) : Gui
+ 		CollectionSystemManager::get()->getCustomCollectionsBundle()->getName() == system->getName()))
+ 	{
+ 		row.elements.clear();
+-		row.addElement(std::make_shared<TextComponent>(mWindow, "ADD/REMOVE GAMES TO THIS GAME COLLECTION", Font::get(FONT_SIZE_MEDIUM), 0x777777FF), true);
++		row.addElement(std::make_shared<TextComponent>(mWindow, tr("ADD/REMOVE GAMES TO THIS GAME COLLECTION"), Font::get(FONT_SIZE_MEDIUM), 0x777777FF), true);
+ 		row.makeAcceptInputHandler(std::bind(&GuiGamelistOptions::startEditMode, this));
+ 		mMenu.addRow(row);
+ 	}
+@@ -127,7 +129,7 @@ GuiGamelistOptions::GuiGamelistOptions(Window* window, SystemData* system) : Gui
+ 	if(UIModeController::getInstance()->isUIModeFull() && CollectionSystemManager::get()->isEditing())
+ 	{
+ 		row.elements.clear();
+-		row.addElement(std::make_shared<TextComponent>(mWindow, "FINISH EDITING '" + Utils::String::toUpper(CollectionSystemManager::get()->getEditingCollection()) + "' COLLECTION", Font::get(FONT_SIZE_MEDIUM), 0x777777FF), true);
++		row.addElement(std::make_shared<TextComponent>(mWindow, trf("FINISH EDITING '%1' COLLECTION", { Utils::String::toUpper(CollectionSystemManager::get()->getEditingCollection()) }), Font::get(FONT_SIZE_MEDIUM), 0x777777FF), true);
+ 		row.makeAcceptInputHandler(std::bind(&GuiGamelistOptions::exitEditMode, this));
+ 		mMenu.addRow(row);
+ 	}
+@@ -135,7 +137,7 @@ GuiGamelistOptions::GuiGamelistOptions(Window* window, SystemData* system) : Gui
+ 	if(UIModeController::getInstance()->isUIModeFull() && system == CollectionSystemManager::get()->getRandomCollection())
+ 	{
+ 		row.elements.clear();
+-		row.addElement(std::make_shared<TextComponent>(mWindow, "GET NEW RANDOM GAMES", Font::get(FONT_SIZE_MEDIUM), 0x777777FF), true);
++		row.addElement(std::make_shared<TextComponent>(mWindow, tr("GET NEW RANDOM GAMES"), Font::get(FONT_SIZE_MEDIUM), 0x777777FF), true);
+ 		row.makeAcceptInputHandler(std::bind(&GuiGamelistOptions::recreateCollection, this));
+ 		mMenu.addRow(row);
+ 	}
+@@ -143,9 +145,7 @@ GuiGamelistOptions::GuiGamelistOptions(Window* window, SystemData* system) : Gui
+ 	if (UIModeController::getInstance()->isUIModeFull() && !mFromPlaceholder && !(mSystem->isCollection() && file->getType() == FOLDER))
+ 	{
+ 		row.elements.clear();
+-		std::string lblTxt = std::string("EDIT THIS ");
+-		lblTxt += std::string((file->getType() == FOLDER ? "FOLDER" : "GAME"));
+-		lblTxt += std::string("'S METADATA");
++		std::string lblTxt = tr(file->getType() == FOLDER ? "EDIT THIS FOLDER'S METADATA" : "EDIT THIS GAME'S METADATA");
+ 		row.addElement(std::make_shared<TextComponent>(mWindow, lblTxt, Font::get(FONT_SIZE_MEDIUM), 0x777777FF), true);
+ 		row.addElement(makeArrow(mWindow), false);
+ 		row.makeAcceptInputHandler(std::bind(&GuiGamelistOptions::openMetaDataEd, this));
+diff --git a/es-app/src/guis/GuiGeneralScreensaverOptions.cpp b/es-app/src/guis/GuiGeneralScreensaverOptions.cpp
+index 78ff7a1..2a3d1e8 100644
+--- a/es-app/src/guis/GuiGeneralScreensaverOptions.cpp
++++ b/es-app/src/guis/GuiGeneralScreensaverOptions.cpp
+@@ -1,5 +1,7 @@
+ #include "guis/GuiGeneralScreensaverOptions.h"
+ 
++#include "LocaleES.h"
++
+ #include "components/OptionListComponent.h"
+ #include "components/SliderComponent.h"
+ #include "components/SwitchComponent.h"
+@@ -33,7 +35,7 @@ GuiGeneralScreensaverOptions::GuiGeneralScreensaverOptions(Window* window, const
+ 	screensavers.push_back("random video");
+ 	screensavers.push_back("slideshow");
+ 	for(auto it = screensavers.cbegin(); it != screensavers.cend(); it++)
+-		screensaver_behavior->add(*it, *it, Settings::getInstance()->getString("ScreenSaverBehavior") == *it);
++		screensaver_behavior->add(tr(*it), *it, Settings::getInstance()->getString("ScreenSaverBehavior") == *it);
+ 	addWithLabel("SCREENSAVER BEHAVIOR", screensaver_behavior);
+ 	addSaveFunc([this, screensaver_behavior] {
+ 		if (Settings::getInstance()->getString("ScreenSaverBehavior") != "random video" && screensaver_behavior->getSelected() == "random video") {
+@@ -50,13 +52,13 @@ GuiGeneralScreensaverOptions::GuiGeneralScreensaverOptions(Window* window, const
+ 
+ 	// show filtered menu
+ 	row.elements.clear();
+-	row.addElement(std::make_shared<TextComponent>(mWindow, "VIDEO SCREENSAVER SETTINGS", Font::get(FONT_SIZE_MEDIUM), 0x777777FF), true);
++	row.addElement(std::make_shared<TextComponent>(mWindow, tr("VIDEO SCREENSAVER SETTINGS"), Font::get(FONT_SIZE_MEDIUM), 0x777777FF), true);
+ 	row.addElement(makeArrow(mWindow), false);
+ 	row.makeAcceptInputHandler(std::bind(&GuiGeneralScreensaverOptions::openVideoScreensaverOptions, this));
+ 	addRow(row);
+ 
+ 	row.elements.clear();
+-	row.addElement(std::make_shared<TextComponent>(mWindow, "SLIDESHOW SCREENSAVER SETTINGS", Font::get(FONT_SIZE_MEDIUM), 0x777777FF), true);
++	row.addElement(std::make_shared<TextComponent>(mWindow, tr("SLIDESHOW SCREENSAVER SETTINGS"), Font::get(FONT_SIZE_MEDIUM), 0x777777FF), true);
+ 	row.addElement(makeArrow(mWindow), false);
+ 	row.makeAcceptInputHandler(std::bind(&GuiGeneralScreensaverOptions::openSlideshowScreensaverOptions, this));
+ 	addRow(row);
+@@ -74,15 +76,15 @@ GuiGeneralScreensaverOptions::GuiGeneralScreensaverOptions(Window* window, const
+ 			system_sleep_time->setValue((float)adj_system_sleep_time);
+ 			std::string msg = "";
+ 			if (!Settings::getInstance()->getBool("SystemSleepTimeHintDisplayed")) {
+-				msg += "One time note: Enabling the system sleep time will trigger user-defined scripts.";
+-				msg += "\nPlease see Retropie/Emulationstation Wiki on events for details.";
++				msg += tr("One time note: Enabling the system sleep time will trigger user-defined scripts.");
++				msg += "\n" + tr("Please see Retropie/Emulationstation Wiki on events for details.");
+ 				Settings::getInstance()->setBool("SystemSleepTimeHintDisplayed", true);
+ 			}
+ 			if (msg.length() > 0) {
+ 				msg += "\n\n";
+ 			}
+-			msg += "The system sleep delay is enabled, but is less than or equal to the screen saver start delay.";
+-			msg	+= "\n\nAdjusted system sleep time to " + std::to_string(adj_system_sleep_time) + " minutes.";
++			msg += tr("The system sleep delay is enabled, but is less than or equal to the screen saver start delay.");
++			msg	+= "\n\n" + trf("Adjusted system sleep time to %1 minutes.", { std::to_string(adj_system_sleep_time) });
+ 			mWindow->pushGui(new GuiMsgBox(mWindow, msg, "OK", [] { return; }));
+ 		}
+ 		Settings::getInstance()->setInt("SystemSleepTime", (int)Math::round(system_sleep_time->getValue()) * Settings::ONE_MINUTE_IN_MS);
+diff --git a/es-app/src/guis/GuiInfoPopup.cpp b/es-app/src/guis/GuiInfoPopup.cpp
+index d145b6a..ae4a747 100644
+--- a/es-app/src/guis/GuiInfoPopup.cpp
++++ b/es-app/src/guis/GuiInfoPopup.cpp
+@@ -1,5 +1,7 @@
+ #include "guis/GuiInfoPopup.h"
+ 
++#include "LocaleES.h"
++
+ #include "components/ComponentGrid.h"
+ #include "components/NinePatchComponent.h"
+ #include "components/TextComponent.h"
+@@ -20,7 +22,7 @@ GuiInfoPopup::GuiInfoPopup(Window* window, std::string message, int duration, in
+ 
+ 	// we do this to force the text container to resize and return an actual expected popup size
+ 	s->setSize(0,0);
+-	s->setText(message);
++	s->setText(tr(message));
+ 	mSize = s->getSize();
+ 
+ 	// confirm the size isn't larger than the screen width, otherwise cap it
+diff --git a/es-app/src/guis/GuiMenu.cpp b/es-app/src/guis/GuiMenu.cpp
+index 442f184..3272449 100644
+--- a/es-app/src/guis/GuiMenu.cpp
++++ b/es-app/src/guis/GuiMenu.cpp
+@@ -22,6 +22,7 @@
+ #include "FileSorts.h"
+ #include "views/gamelist/IGameListView.h"
+ #include "guis/GuiInfoPopup.h"
++#include "LocaleES.h"
+ 
+ GuiMenu::GuiMenu(Window* window) : GuiComponent(window), mMenu(window, "MAIN MENU"), mVersion(window)
+ {
+@@ -74,7 +75,7 @@ void GuiMenu::openScraperSettings()
+ 	openAndSave = [s, openAndSave] { s->save(); openAndSave(); };
+ 	row.makeAcceptInputHandler(openAndSave);
+ 
+-	auto scrape_now = std::make_shared<TextComponent>(mWindow, "SCRAPE NOW", Font::get(FONT_SIZE_MEDIUM), 0x777777FF);
++	auto scrape_now = std::make_shared<TextComponent>(mWindow, tr("SCRAPE NOW"), Font::get(FONT_SIZE_MEDIUM), 0x777777FF);
+ 	auto bracket = makeArrow(mWindow);
+ 	row.addElement(scrape_now, true);
+ 	row.addElement(bracket, false);
+@@ -198,11 +199,37 @@ void GuiMenu::openUISettings()
+ {
+ 	auto s = new GuiSettings(mWindow, "UI SETTINGS");
+ 
++	// interface language: English, then one entry per ~/.emulationstation/lang/<code>.ini
++	auto language_list = std::make_shared< OptionListComponent<std::string> >(mWindow, "LANGUAGE", false);
++	const std::string currentLanguage = LocaleES::getInstance().getLanguage();
++	for (auto& code : LocaleES::getAvailableLanguages())
++		language_list->add(LocaleES::getLanguageName(code), code, code == currentLanguage);
++	s->addWithLabel("LANGUAGE", language_list);
++	Window* langWindow = mWindow;
++	s->addSaveFunc([language_list, langWindow] {
++		const std::string oldLanguage = Settings::getInstance()->getString("Language");
++		const std::string newLanguage = language_list->getSelected();
++		if (newLanguage == oldLanguage)
++			return;
++		Settings::getInstance()->setString("Language", newLanguage);
++		LocaleES::getInstance().loadFromSettings();
++		Scripting::fireEvent("language-changed", newLanguage, oldLanguage);
++		ViewController::get()->reloadAll(); // game list labels
++		// menus already open keep the old language; RetroPie menu entries change at restart
++		langWindow->pushGui(new GuiMsgBox(langWindow,
++			"THE LANGUAGE HAS CHANGED. RESTART EMULATIONSTATION NOW TO APPLY IT EVERYWHERE?",
++			"YES", [] {
++				Scripting::fireEvent("quit");
++				if (quitES(QuitMode::RESTART))
++					LOG(LogWarning) << "Restart terminated with non-zero result!";
++			}, "NO", nullptr));
++	});
++
+ 	//UI mode
+ 	auto UImodeSelection = std::make_shared< OptionListComponent<std::string> >(mWindow, "UI MODE", false);
+ 	std::vector<std::string> UImodes = UIModeController::getInstance()->getUIModes();
+ 	for (auto it = UImodes.cbegin(); it != UImodes.cend(); it++)
+-		UImodeSelection->add(*it, *it, Settings::getInstance()->getString("UIMode") == *it);
++		UImodeSelection->add(tr(*it), *it, Settings::getInstance()->getString("UIMode") == *it);
+ 	s->addWithLabel("UI MODE", UImodeSelection);
+ 	Window* window = mWindow;
+ 	s->addSaveFunc([ UImodeSelection, window]
+@@ -210,11 +237,11 @@ void GuiMenu::openUISettings()
+ 		std::string selectedMode = UImodeSelection->getSelected();
+ 		if (selectedMode != "Full")
+ 		{
+-			std::string msg = "You are changing the UI to a restricted mode:\n" + selectedMode + "\n";
+-			msg += "This will hide most menu-options to prevent changes to the system.\n";
+-			msg += "To unlock and return to the full UI, enter this code: \n";
++			std::string msg = tr("You are changing the UI to a restricted mode:") + "\n" + tr(selectedMode) + "\n";
++			msg += tr("This will hide most menu-options to prevent changes to the system.") + "\n";
++			msg += tr("To unlock and return to the full UI, enter this code:") + " \n";
+ 			msg += "\"" + UIModeController::getInstance()->getFormattedPassKeyStr() + "\"\n\n";
+-			msg += "Do you want to proceed?";
++			msg += tr("Do you want to proceed?");
+ 			window->pushGui(new GuiMsgBox(window, msg,
+ 				"YES", [selectedMode] {
+ 					LOG(LogDebug) << "Setting UI mode to " << selectedMode;
+@@ -227,7 +254,7 @@ void GuiMenu::openUISettings()
+ 	// screensaver
+ 	ComponentListRow screensaver_row;
+ 	screensaver_row.elements.clear();
+-	screensaver_row.addElement(std::make_shared<TextComponent>(mWindow, "SCREENSAVER SETTINGS", Font::get(FONT_SIZE_MEDIUM), 0x777777FF), true);
++	screensaver_row.addElement(std::make_shared<TextComponent>(mWindow, tr("SCREENSAVER SETTINGS"), Font::get(FONT_SIZE_MEDIUM), 0x777777FF), true);
+ 	screensaver_row.addElement(makeArrow(mWindow), false);
+ 	screensaver_row.makeAcceptInputHandler(std::bind(&GuiMenu::openScreensaverOptions, this));
+ 	s->addRow(screensaver_row);
+@@ -260,7 +287,7 @@ void GuiMenu::openUISettings()
+ 	transitions.push_back("slide");
+ 	transitions.push_back("instant");
+ 	for(auto it = transitions.cbegin(); it != transitions.cend(); it++)
+-		transition_style->add(*it, *it, Settings::getInstance()->getString("TransitionStyle") == *it);
++		transition_style->add(tr(*it), *it, Settings::getInstance()->getString("TransitionStyle") == *it);
+ 	s->addWithLabel("TRANSITION STYLE", transition_style);
+ 	s->addSaveFunc([transition_style] {
+ 		if (Settings::getInstance()->getString("TransitionStyle") == "instant"
+@@ -316,7 +343,7 @@ void GuiMenu::openUISettings()
+ 	styles.push_back("grid");
+ 
+ 	for (auto it = styles.cbegin(); it != styles.cend(); it++)
+-		gamelist_style->add(*it, *it, Settings::getInstance()->getString("GamelistViewStyle") == *it);
++		gamelist_style->add(tr(*it), *it, Settings::getInstance()->getString("GamelistViewStyle") == *it);
+ 	s->addWithLabel("GAMELIST VIEW STYLE", gamelist_style);
+ 	s->addSaveFunc([gamelist_style] {
+ 		bool needReload = false;
+@@ -363,7 +390,7 @@ void GuiMenu::openUISettings()
+ 
+ 	// Optionally start in selected system
+ 	auto systemfocus_list = std::make_shared< OptionListComponent<std::string> >(mWindow, "START ON SYSTEM", false);
+-	systemfocus_list->add("NONE", "", Settings::getInstance()->getString("StartupSystem") == "");
++	systemfocus_list->add(tr("NONE"), "", Settings::getInstance()->getString("StartupSystem") == "");
+ 	for (auto it = SystemData::sSystemVector.cbegin(); it != SystemData::sSystemVector.cend(); it++)
+ 	{
+ 		if ("retropie" != (*it)->getName())
+@@ -420,7 +447,7 @@ void GuiMenu::openOtherSettings()
+ 	modes.push_back("enhanced");
+ 	modes.push_back("instant");
+ 	for (auto it = modes.cbegin(); it != modes.cend(); it++)
+-		power_saver->add(*it, *it, Settings::getInstance()->getString("PowerSaverMode") == *it);
++		power_saver->add(tr(*it), *it, Settings::getInstance()->getString("PowerSaverMode") == *it);
+ 	s->addWithLabel("POWER SAVER MODES", power_saver);
+ 	s->addSaveFunc([this, power_saver] {
+ 		if (Settings::getInstance()->getString("PowerSaverMode") != "instant" && power_saver->getSelected() == "instant") {
+@@ -440,7 +467,7 @@ void GuiMenu::openOtherSettings()
+ 	saveModes.push_back("never");
+ 
+ 	for(auto it = saveModes.cbegin(); it != saveModes.cend(); it++)
+-		gamelistsSaveMode->add(*it, *it, Settings::getInstance()->getString("SaveGamelistsMode") == *it);
++		gamelistsSaveMode->add(tr(*it), *it, Settings::getInstance()->getString("SaveGamelistsMode") == *it);
+ 	s->addWithLabel("SAVE METADATA", gamelistsSaveMode);
+ 	s->addSaveFunc([gamelistsSaveMode] {
+ 		Settings::getInstance()->setString("SaveGamelistsMode", gamelistsSaveMode->getSelected());
+@@ -541,7 +568,7 @@ void GuiMenu::openQuitMenu()
+ 		} else {
+ 			row.makeAcceptInputHandler(restart_es_fx);
+ 		}
+-		row.addElement(std::make_shared<TextComponent>(window, "RESTART EMULATIONSTATION", Font::get(FONT_SIZE_MEDIUM), 0x777777FF), true);
++		row.addElement(std::make_shared<TextComponent>(window, tr("RESTART EMULATIONSTATION"), Font::get(FONT_SIZE_MEDIUM), 0x777777FF), true);
+ 		s->addRow(row);
+ 
+ 		if(Settings::getInstance()->getBool("ShowExit"))
+@@ -559,7 +586,7 @@ void GuiMenu::openQuitMenu()
+ 			} else {
+ 				row.makeAcceptInputHandler(quit_es_fx);
+ 			}
+-			row.addElement(std::make_shared<TextComponent>(window, "QUIT EMULATIONSTATION", Font::get(FONT_SIZE_MEDIUM), 0x777777FF), true);
++			row.addElement(std::make_shared<TextComponent>(window, tr("QUIT EMULATIONSTATION"), Font::get(FONT_SIZE_MEDIUM), 0x777777FF), true);
+ 			s->addRow(row);
+ 		}
+ 	}
+@@ -580,7 +607,7 @@ void GuiMenu::openQuitMenu()
+ 	} else {
+ 		row.makeAcceptInputHandler(reboot_sys_fx);
+ 	}
+-	row.addElement(std::make_shared<TextComponent>(window, "RESTART SYSTEM", Font::get(FONT_SIZE_MEDIUM), 0x777777FF), true);
++	row.addElement(std::make_shared<TextComponent>(window, tr("RESTART SYSTEM"), Font::get(FONT_SIZE_MEDIUM), 0x777777FF), true);
+ 	s->addRow(row);
+ 
+ 	auto static shutdown_sys_fx = [] {
+@@ -599,7 +626,7 @@ void GuiMenu::openQuitMenu()
+ 	} else {
+ 		row.makeAcceptInputHandler(shutdown_sys_fx);
+ 	}
+-	row.addElement(std::make_shared<TextComponent>(window, "SHUTDOWN SYSTEM", Font::get(FONT_SIZE_MEDIUM), 0x777777FF), true);
++	row.addElement(std::make_shared<TextComponent>(window, tr("SHUTDOWN SYSTEM"), Font::get(FONT_SIZE_MEDIUM), 0x777777FF), true);
+ 	s->addRow(row);
+ 	mWindow->pushGui(s);
+ }
+@@ -635,7 +662,7 @@ void GuiMenu::addEntry(const char* name, unsigned int color, bool add_arrow, con
+ 
+ 	// populate the list
+ 	ComponentListRow row;
+-	row.addElement(std::make_shared<TextComponent>(mWindow, name, font, color), true);
++	row.addElement(std::make_shared<TextComponent>(mWindow, tr(name), font, color), true);
+ 
+ 	if(add_arrow)
+ 	{
+diff --git a/es-app/src/guis/GuiMetaDataEd.cpp b/es-app/src/guis/GuiMetaDataEd.cpp
+index f4dddd7..f5381a4 100644
+--- a/es-app/src/guis/GuiMetaDataEd.cpp
++++ b/es-app/src/guis/GuiMetaDataEd.cpp
+@@ -1,5 +1,7 @@
+ #include "guis/GuiMetaDataEd.h"
+ 
++#include "LocaleES.h"
++
+ #include <stdlib.h>
+ #include "components/ButtonComponent.h"
+ #include "components/ComponentList.h"
+@@ -39,8 +41,8 @@ GuiMetaDataEd::GuiMetaDataEd(Window* window, MetaDataList* md, const std::vector
+ 
+ 	mHeaderGrid = std::make_shared<ComponentGrid>(mWindow, Vector2i(1, 5));
+ 
+-	mTitle = std::make_shared<TextComponent>(mWindow, "EDIT METADATA", Font::get(FONT_SIZE_LARGE), 0x555555FF, ALIGN_CENTER);
+-	std::string tgt = md->getType() == GAME_METADATA ? "GAME" : "FOLDER";
++	mTitle = std::make_shared<TextComponent>(mWindow, tr("EDIT METADATA"), Font::get(FONT_SIZE_LARGE), 0x555555FF, ALIGN_CENTER);
++	std::string tgt = tr(md->getType() == GAME_METADATA ? "GAME" : "FOLDER");
+ 	std::string subt = tgt + ": " + Utils::String::toUpper(Utils::FileSystem::getFileName(scraperParams.game->getPath()));
+ 	mSubtitle = std::make_shared<TextComponent>(mWindow, subt, Font::get(FONT_SIZE_SMALL), 0x777777FF, ALIGN_CENTER);
+ 	mHeaderGrid->setEntry(mTitle, Vector2i(0, 1), false, true);
+@@ -63,7 +65,7 @@ GuiMetaDataEd::GuiMetaDataEd(Window* window, MetaDataList* md, const std::vector
+ 		// create ed and add it (and any related components) to mMenu
+ 		// ed's value will be set below
+ 		ComponentListRow row;
+-		auto lblTxt = Utils::String::toUpper(iter->displayName);
++		auto lblTxt = Utils::String::toUpper(tr(iter->displayName));
+ 		if (iter->type == MD_DATE) {
+ 			lblTxt += " (" + DateTimeComponent::getDateformatTip() + ")";
+ 		}
+diff --git a/es-app/src/guis/GuiRandomCollectionOptions.cpp b/es-app/src/guis/GuiRandomCollectionOptions.cpp
+index 9f52021..1891e77 100644
+--- a/es-app/src/guis/GuiRandomCollectionOptions.cpp
++++ b/es-app/src/guis/GuiRandomCollectionOptions.cpp
+@@ -1,5 +1,7 @@
+ #include "guis/GuiRandomCollectionOptions.h"
+ 
++#include "LocaleES.h"
++
+ #include "GuiRandomCollectionOptions.h"
+ #include "components/OptionListComponent.h"
+ #include "components/SwitchComponent.h"
+@@ -32,13 +34,13 @@ void GuiRandomCollectionOptions::initializeMenu()
+ 	exclusionCollection = std::make_shared< OptionListComponent<std::string> >(mWindow, "EXCLUDE GAMES FROM", false);
+ 
+ 	// Add default option
+-	exclusionCollection->add("<NONE>", "", Settings::getInstance()->getString("RandomCollectionExclusionCollection") == "");
++	exclusionCollection->add(tr("<NONE>"), "", Settings::getInstance()->getString("RandomCollectionExclusionCollection") == "");
+ 
+ 	std::map<std::string, CollectionSystemData> customSystems = CollectionSystemManager::get()->getCustomCollectionSystems();
+ 	// add all enabled Custom Systems
+ 	for(std::map<std::string, CollectionSystemData>::const_iterator it = customSystems.cbegin() ; it != customSystems.cend() ; it++ )
+ 	{
+-		exclusionCollection->add(it->second.decl.longName, it->second.decl.name, Settings::getInstance()->getString("RandomCollectionExclusionCollection") == it->second.decl.name);
++		exclusionCollection->add(tr(it->second.decl.longName), it->second.decl.name, Settings::getInstance()->getString("RandomCollectionExclusionCollection") == it->second.decl.name);
+ 	}
+ 
+ 	mMenu.addWithLabel("EXCLUDE GAMES FROM", exclusionCollection);
+@@ -48,7 +50,7 @@ void GuiRandomCollectionOptions::initializeMenu()
+ 
+ 	// Add default entry
+ 	int maxGames = Settings::getInstance()->getInt("RandomCollectionMaxGames");
+-	trimRandom->add("ALL", 0, maxGames == 0);
++	trimRandom->add(tr("ALL"), 0, maxGames == 0);
+ 
+ 	// add limit values for size of random collection
+ 	for(int i = 5; i <= 50; i = i+5)
+@@ -72,7 +74,7 @@ void GuiRandomCollectionOptions::addEntry(const char* name, unsigned int color,
+ 
+ 	// populate the list
+ 	ComponentListRow row;
+-	row.addElement(std::make_shared<TextComponent>(mWindow, name, font, color), true);
++	row.addElement(std::make_shared<TextComponent>(mWindow, tr(name), font, color), true);
+ 
+ 	if(add_arrow)
+ 	{
+@@ -155,7 +157,7 @@ void GuiRandomCollectionOptions::selectEntries(std::map<std::string, CollectionS
+ 			{
+ 				colItems->add(std::to_string(i), i, i == selectedValue);
+ 			}
+-			row.addElement(std::make_shared<TextComponent>(mWindow, Utils::String::toUpper(label), Font::get(FONT_SIZE_MEDIUM), 0x777777FF), true);
++			row.addElement(std::make_shared<TextComponent>(mWindow, Utils::String::toUpper(tr(label)), Font::get(FONT_SIZE_MEDIUM), 0x777777FF), true);
+ 			row.addElement(colItems, false);
+ 
+ 			s->addRow(row);
+diff --git a/es-app/src/guis/GuiScraperMulti.cpp b/es-app/src/guis/GuiScraperMulti.cpp
+index 28b87db..5f0ed6b 100644
+--- a/es-app/src/guis/GuiScraperMulti.cpp
++++ b/es-app/src/guis/GuiScraperMulti.cpp
+@@ -1,5 +1,7 @@
+ #include "guis/GuiScraperMulti.h"
+ 
++#include "LocaleES.h"
++
+ #include "components/ButtonComponent.h"
+ #include "components/MenuComponent.h"
+ #include "components/ScraperSearchComponent.h"
+@@ -29,7 +31,7 @@ GuiScraperMulti::GuiScraperMulti(Window* window, const std::queue<ScraperSearchP
+ 	mTotalSkipped = 0;
+ 
+ 	// set up grid
+-	mTitle = std::make_shared<TextComponent>(mWindow, "SCRAPING IN PROGRESS", Font::get(FONT_SIZE_LARGE), 0x555555FF, ALIGN_CENTER);
++	mTitle = std::make_shared<TextComponent>(mWindow, tr("SCRAPING IN PROGRESS"), Font::get(FONT_SIZE_LARGE), 0x555555FF, ALIGN_CENTER);
+ 	mGrid.setEntry(mTitle, Vector2i(0, 0), false, true);
+ 
+ 	mSystem = std::make_shared<TextComponent>(mWindow, "SYSTEM", Font::get(FONT_SIZE_MEDIUM), 0x777777FF, ALIGN_CENTER);
+@@ -103,7 +105,7 @@ void GuiScraperMulti::doNextSearch()
+ 
+ 	// update subtitle
+ 	ss.str(""); // clear
+-	ss << "GAME " << (mCurrentGame + 1) << " OF " << mTotalGames << " - " << Utils::String::toUpper(Utils::FileSystem::getFileName(mSearchQueue.front().game->getPath()));
++	ss << trf("GAME %1 OF %2", { std::to_string(mCurrentGame + 1), std::to_string(mTotalGames) }) << " - " << Utils::String::toUpper(Utils::FileSystem::getFileName(mSearchQueue.front().game->getPath()));
+ 	mSubtitle->setText(ss.str());
+ 
+ 	mSearchComp->search(mSearchQueue.front());
+@@ -135,12 +137,12 @@ void GuiScraperMulti::finish()
+ 	std::stringstream ss;
+ 	if(mTotalSuccessful == 0)
+ 	{
+-		ss << "NO GAMES WERE SCRAPED.";
++		ss << tr("NO GAMES WERE SCRAPED.");
+ 	}else{
+-		ss << mTotalSuccessful << " GAME" << ((mTotalSuccessful > 1) ? "S" : "") << " SUCCESSFULLY SCRAPED!";
++		ss << trf(mTotalSuccessful > 1 ? "%1 GAMES SUCCESSFULLY SCRAPED!" : "%1 GAME SUCCESSFULLY SCRAPED!", { std::to_string(mTotalSuccessful) });
+ 
+ 		if(mTotalSkipped > 0)
+-			ss << "\n" << mTotalSkipped << " GAME" << ((mTotalSkipped > 1) ? "S" : "") << " SKIPPED.";
++			ss << "\n" << trf(mTotalSkipped > 1 ? "%1 GAMES SKIPPED." : "%1 GAME SKIPPED.", { std::to_string(mTotalSkipped) });
+ 	}
+ 
+ 	mWindow->pushGui(new GuiMsgBox(mWindow, ss.str(),
+diff --git a/es-app/src/guis/GuiScraperStart.cpp b/es-app/src/guis/GuiScraperStart.cpp
+index 2242046..60b020f 100644
+--- a/es-app/src/guis/GuiScraperStart.cpp
++++ b/es-app/src/guis/GuiScraperStart.cpp
+@@ -1,5 +1,7 @@
+ #include "guis/GuiScraperStart.h"
+ 
++#include "LocaleES.h"
++
+ #include "components/OptionListComponent.h"
+ #include "components/SwitchComponent.h"
+ #include "guis/GuiMsgBox.h"
+@@ -15,9 +17,9 @@ GuiScraperStart::GuiScraperStart(Window* window) : GuiComponent(window),
+ 
+ 	// add filters (with first one selected)
+ 	mFilters = std::make_shared< OptionListComponent<GameFilterFunc> >(mWindow, "SCRAPE THESE GAMES", false);
+-	mFilters->add("All Games",
++	mFilters->add(tr("All Games"),
+ 		[](SystemData*, FileData*) -> bool { return true; }, false);
+-	mFilters->add("Only missing image",
++	mFilters->add(tr("Only missing image"),
+ 		[](SystemData*, FileData* g) -> bool { return g->metadata.get("image").empty(); }, true);
+ 	mMenu.addWithLabel("Filter", mFilters);
+ 
+diff --git a/es-app/src/guis/GuiScreensaverOptions.cpp b/es-app/src/guis/GuiScreensaverOptions.cpp
+index 6537694..9eb52eb 100644
+--- a/es-app/src/guis/GuiScreensaverOptions.cpp
++++ b/es-app/src/guis/GuiScreensaverOptions.cpp
+@@ -1,5 +1,7 @@
+ #include "guis/GuiScreensaverOptions.h"
+ 
++#include "LocaleES.h"
++
+ #include "guis/GuiTextEditPopup.h"
+ #include "views/ViewController.h"
+ #include "Settings.h"
+@@ -73,7 +75,7 @@ void GuiScreensaverOptions::addEditableTextComponent(ComponentListRow row, const
+ {
+ 	row.elements.clear();
+ 
+-	auto lbl = std::make_shared<TextComponent>(mWindow, Utils::String::toUpper(label), Font::get(FONT_SIZE_MEDIUM), 0x777777FF);
++	auto lbl = std::make_shared<TextComponent>(mWindow, Utils::String::toUpper(tr(label)), Font::get(FONT_SIZE_MEDIUM), 0x777777FF);
+ 	row.addElement(lbl, true); // label
+ 
+ 	row.addElement(ed, true);
+diff --git a/es-app/src/guis/GuiSlideshowScreensaverOptions.cpp b/es-app/src/guis/GuiSlideshowScreensaverOptions.cpp
+index 1fa4a2b..72128b4 100644
+--- a/es-app/src/guis/GuiSlideshowScreensaverOptions.cpp
++++ b/es-app/src/guis/GuiSlideshowScreensaverOptions.cpp
+@@ -1,5 +1,7 @@
+ #include "guis/GuiSlideshowScreensaverOptions.h"
+ 
++#include "LocaleES.h"
++
+ #include "components/SliderComponent.h"
+ #include "components/SwitchComponent.h"
+ #include "guis/GuiTextEditPopup.h"
+@@ -82,7 +84,7 @@ void GuiSlideshowScreensaverOptions::addWithLabel(ComponentListRow row, const st
+ {
+ 	row.elements.clear();
+ 
+-	auto lbl = std::make_shared<TextComponent>(mWindow, Utils::String::toUpper(label), Font::get(FONT_SIZE_MEDIUM), 0x777777FF);
++	auto lbl = std::make_shared<TextComponent>(mWindow, Utils::String::toUpper(tr(label)), Font::get(FONT_SIZE_MEDIUM), 0x777777FF);
+ 	row.addElement(lbl, true); // label
+ 
+ 	row.addElement(component, false, true);
+diff --git a/es-app/src/guis/GuiVideoScreensaverOptions.cpp b/es-app/src/guis/GuiVideoScreensaverOptions.cpp
+index 5850a0b..6951e07 100644
+--- a/es-app/src/guis/GuiVideoScreensaverOptions.cpp
++++ b/es-app/src/guis/GuiVideoScreensaverOptions.cpp
+@@ -1,5 +1,7 @@
+ #include "guis/GuiVideoScreensaverOptions.h"
+ 
++#include "LocaleES.h"
++
+ #include "components/OptionListComponent.h"
+ #include "components/SliderComponent.h"
+ #include "components/SwitchComponent.h"
+@@ -37,7 +39,7 @@ GuiVideoScreensaverOptions::GuiVideoScreensaverOptions(Window* window, const cha
+ 	info_type.push_back("start & end");
+ 	info_type.push_back("never");
+ 	for(auto it = info_type.cbegin(); it != info_type.cend(); it++)
+-		ss_info->add(*it, *it, Settings::getInstance()->getString("ScreenSaverGameInfo") == *it);
++		ss_info->add(tr(*it), *it, Settings::getInstance()->getString("ScreenSaverGameInfo") == *it);
+ 	addWithLabel("SHOW GAME INFO ON SCREENSAVER", ss_info);
+ 	addSaveFunc([ss_info, this] { Settings::getInstance()->setString("ScreenSaverGameInfo", ss_info->getSelected()); });
+ 
+@@ -55,7 +57,7 @@ GuiVideoScreensaverOptions::GuiVideoScreensaverOptions(Window* window, const cha
+ 	vlc_res.push_back("high"); // 75% of screen resolution
+ 	vlc_res.push_back("max"); // full screen resolution
+ 	for(auto it = vlc_res.cbegin(); it != vlc_res.cend(); it++)
+-		ss_vlc_resolution->add(*it, *it, Settings::getInstance()->getString("VlcScreenSaverResolution") == *it);
++		ss_vlc_resolution->add(tr(*it), *it, Settings::getInstance()->getString("VlcScreenSaverResolution") == *it);
+ 	addWithLabel("VLC: SCREENSAVER VIDEO RESOLUTION", ss_vlc_resolution);
+ 	addSaveFunc([ss_vlc_resolution, this] { Settings::getInstance()->setString("VlcScreenSaverResolution", ss_vlc_resolution->getSelected()); });
+ 
+@@ -68,7 +70,7 @@ GuiVideoScreensaverOptions::GuiVideoScreensaverOptions(Window* window, const cha
+ 	align_mode.push_back("left");
+ 	align_mode.push_back("center");
+ 	for(auto it = align_mode.cbegin(); it != align_mode.cend(); it++)
+-		ss_omx_subs_align->add(*it, *it, Settings::getInstance()->getString("SubtitleAlignment") == *it);
++		ss_omx_subs_align->add(tr(*it), *it, Settings::getInstance()->getString("SubtitleAlignment") == *it);
+ 	addWithLabel("OMX: GAME INFO ALIGNMENT", ss_omx_subs_align);
+ 	addSaveFunc([ss_omx_subs_align, this] { Settings::getInstance()->setString("SubtitleAlignment", ss_omx_subs_align->getSelected()); });
+ 
+diff --git a/es-app/src/main.cpp b/es-app/src/main.cpp
+index a5abf7f..682741d 100644
+--- a/es-app/src/main.cpp
++++ b/es-app/src/main.cpp
+@@ -10,6 +10,7 @@
+ #include "EmulationStation.h"
+ #include "Gamelist.h"
+ #include "InputManager.h"
++#include "LocaleES.h"
+ #include "Log.h"
+ #include "MameNames.h"
+ #include "platform.h"
+@@ -348,6 +349,9 @@ int main(int argc, char* argv[])
+ 	//always close the log on exit
+ 	atexit(&onExit);
+ 
++	// interface language (English unless a translation file is selected)
++	LocaleES::getInstance().loadFromSettings();
++
+ 	Window window;
+ 	SystemScreenSaver screensaver(&window);
+ 	PowerSaver::init();
+@@ -368,7 +372,7 @@ int main(int argc, char* argv[])
+ 
+ 		if (splashScreen)
+ 		{
+-			std::string progressText = "Loading system config...";
++			std::string progressText = tr("Loading system config...");
+ 			window.renderLoadingScreen(progressText);
+ 		}
+ 	}
+@@ -406,7 +410,7 @@ int main(int argc, char* argv[])
+ 	ViewController::get()->preload();
+ 
+ 	if(splashScreen)
+-		window.renderLoadingScreen("Done.");
++		window.renderLoadingScreen(tr("Done."));
+ 
+ 	InputManager::getInstance()->init();
+ 
+diff --git a/es-app/src/views/SystemView.cpp b/es-app/src/views/SystemView.cpp
+index 24a1fdc..cd119ed 100644
+--- a/es-app/src/views/SystemView.cpp
++++ b/es-app/src/views/SystemView.cpp
+@@ -8,6 +8,7 @@
+ #include "views/UIModeController.h"
+ #include "views/ViewController.h"
+ #include "Log.h"
++#include "LocaleES.h"
+ #include "Scripting.h"
+ #include "Settings.h"
+ #include "SystemData.h"
+@@ -385,9 +386,9 @@ void SystemView::onCursorChanged(const CursorState& /*state*/)
+ 		std::stringstream ss;
+ 
+ 		if (!getSelected()->isGameSystem())
+-			ss << "CONFIGURATION";
++			ss << tr("CONFIGURATION");
+ 		else
+-			ss << gameCount << " GAME" << (gameCount == 1 ? "" : "S") << " AVAILABLE";
++			ss << trf(gameCount == 1 ? "%1 GAME AVAILABLE" : "%1 GAMES AVAILABLE", { std::to_string(gameCount) });
+ 
+ 		mSystemInfo.setText(ss.str());
+ 	}, false, 1);
+diff --git a/es-app/src/views/ViewController.cpp b/es-app/src/views/ViewController.cpp
+index 3d5079a..a300b94 100644
+--- a/es-app/src/views/ViewController.cpp
++++ b/es-app/src/views/ViewController.cpp
+@@ -1,5 +1,7 @@
+ #include "views/ViewController.h"
+ 
++#include "LocaleES.h"
++
+ #include "animations/Animation.h"
+ #include "animations/LambdaAnimation.h"
+ #include "animations/LaunchAnimation.h"
+@@ -77,7 +79,7 @@ void ViewController::goToStart()
+ 
+ void ViewController::ReloadAndGoToStart()
+ {
+-	mWindow->renderLoadingScreen("Loading...");
++	mWindow->renderLoadingScreen(tr("Loading..."));
+ 	ViewController::get()->reloadAll();
+ 	ViewController::get()->goToStart();
+ }
+@@ -506,14 +508,14 @@ void ViewController::preload()
+ 
+ 	bool splash = Settings::getInstance()->getBool("SplashScreen");
+ 	if (splash)
+-		mWindow->renderLoadingScreen("Preloading UI", (float)i / (float)max);
++		mWindow->renderLoadingScreen(tr("Preloading UI"), (float)i / (float)max);
+ 
+ 	for(auto it = SystemData::sSystemVector.cbegin(); it != SystemData::sSystemVector.cend(); it++)
+ 	{
+ 		if (splash)
+ 		{
+ 			i++;
+-			mWindow->renderLoadingScreen("Preloading UI", (float)i / (float)max);
++			mWindow->renderLoadingScreen(tr("Preloading UI"), (float)i / (float)max);
+ 		}
+ 
+ 		(*it)->getIndex()->resetFilters();
+diff --git a/es-app/src/views/gamelist/BasicGameListView.cpp b/es-app/src/views/gamelist/BasicGameListView.cpp
+index 24a919c..acde564 100644
+--- a/es-app/src/views/gamelist/BasicGameListView.cpp
++++ b/es-app/src/views/gamelist/BasicGameListView.cpp
+@@ -1,5 +1,7 @@
+ #include "views/gamelist/BasicGameListView.h"
+ 
++#include "LocaleES.h"
++
+ #include "utils/FileSystemUtil.h"
+ #include "views/UIModeController.h"
+ #include "views/ViewController.h"
+@@ -50,7 +52,7 @@ void BasicGameListView::populateList(const std::vector<FileData*>& files)
+ 	{
+ 		for(auto it = files.cbegin(); it != files.cend(); it++)
+ 		{
+-			mList.add((*it)->getName(), *it, ((*it)->getType() == FOLDER));
++			mList.add((*it)->menuText((*it)->getName()), *it, ((*it)->getType() == FOLDER));
+ 		}
+ 	}
+ 	else
+@@ -114,7 +116,7 @@ int BasicGameListView::getViewportTop()
+ void BasicGameListView::addPlaceholder()
+ {
+ 	// empty list - add a placeholder
+-	FileData* placeholder = new FileData(PLACEHOLDER, "<No Entries Found>", this->mRoot->getSystem()->getSystemEnvData(), this->mRoot->getSystem());
++	FileData* placeholder = new FileData(PLACEHOLDER, tr("<No Entries Found>"), this->mRoot->getSystem()->getSystemEnvData(), this->mRoot->getSystem());
+ 	mList.add(placeholder->getName(), placeholder, (placeholder->getType() == PLACEHOLDER));
+ }
+ 
+diff --git a/es-app/src/views/gamelist/DetailedGameListView.cpp b/es-app/src/views/gamelist/DetailedGameListView.cpp
+index da55f7e..0166657 100644
+--- a/es-app/src/views/gamelist/DetailedGameListView.cpp
++++ b/es-app/src/views/gamelist/DetailedGameListView.cpp
+@@ -1,5 +1,7 @@
+ #include "views/gamelist/DetailedGameListView.h"
+ 
++#include "LocaleES.h"
++
+ #include "animations/LambdaAnimation.h"
+ #include "views/ViewController.h"
+ 
+@@ -52,29 +54,29 @@ DetailedGameListView::DetailedGameListView(Window* window, FileData* root) :
+ 	addChild(&mMarquee);
+ 
+ 	// metadata labels + values
+-	mLblRating.setText("Rating: ");
++	mLblRating.setText(tr("Rating: "));
+ 	addChild(&mLblRating);
+ 	addChild(&mRating);
+-	mLblReleaseDate.setText("Released: ");
++	mLblReleaseDate.setText(tr("Released: "));
+ 	addChild(&mLblReleaseDate);
+ 	addChild(&mReleaseDate);
+-	mLblDeveloper.setText("Developer: ");
++	mLblDeveloper.setText(tr("Developer: "));
+ 	addChild(&mLblDeveloper);
+ 	addChild(&mDeveloper);
+-	mLblPublisher.setText("Publisher: ");
++	mLblPublisher.setText(tr("Publisher: "));
+ 	addChild(&mLblPublisher);
+ 	addChild(&mPublisher);
+-	mLblGenre.setText("Genre: ");
++	mLblGenre.setText(tr("Genre: "));
+ 	addChild(&mLblGenre);
+ 	addChild(&mGenre);
+-	mLblPlayers.setText("Players: ");
++	mLblPlayers.setText(tr("Players: "));
+ 	addChild(&mLblPlayers);
+ 	addChild(&mPlayers);
+-	mLblLastPlayed.setText("Last played: ");
++	mLblLastPlayed.setText(tr("Last played: "));
+ 	addChild(&mLblLastPlayed);
+ 	mLastPlayed.setDisplayRelative(true);
+ 	addChild(&mLastPlayed);
+-	mLblPlayCount.setText("Times played: ");
++	mLblPlayCount.setText(tr("Times played: "));
+ 	addChild(&mLblPlayCount);
+ 	addChild(&mPlayCount);
+ 
+@@ -224,16 +226,16 @@ void DetailedGameListView::updateInfoPanel()
+ 		mThumbnail.setImageAsync(file->getThumbnailPath());
+ 		mImage.setImageAsync(file->getImagePath());
+ 		mMarquee.setImageAsync(file->getMarqueePath());
+-		mDescription.setText(file->metadata.get("desc"));
++		mDescription.setText(file->menuText(file->metadata.get("desc")));
+ 		mDescContainer.reset();
+ 
+ 		mRating.setValue(file->metadata.get("rating"));
+ 		mReleaseDate.setValue(file->metadata.get("releasedate"));
+-		mDeveloper.setValue(file->metadata.get("developer"));
+-		mPublisher.setValue(file->metadata.get("publisher"));
+-		mGenre.setValue(file->metadata.get("genre"));
++		mDeveloper.setValue(trUnknown(file->metadata.get("developer")));
++		mPublisher.setValue(trUnknown(file->metadata.get("publisher")));
++		mGenre.setValue(trUnknown(file->metadata.get("genre")));
+ 		mPlayers.setValue(file->metadata.get("players"));
+-		mName.setValue(file->metadata.get("name"));
++		mName.setValue(file->menuText(file->metadata.get("name")));
+ 
+ 		if(file->getType() == GAME)
+ 		{
+diff --git a/es-app/src/views/gamelist/GridGameListView.cpp b/es-app/src/views/gamelist/GridGameListView.cpp
+index 10aa7b7..feab179 100644
+--- a/es-app/src/views/gamelist/GridGameListView.cpp
++++ b/es-app/src/views/gamelist/GridGameListView.cpp
+@@ -1,5 +1,7 @@
+ #include "views/gamelist/GridGameListView.h"
+ 
++#include "LocaleES.h"
++
+ #include "animations/LambdaAnimation.h"
+ #include "views/UIModeController.h"
+ #include "views/ViewController.h"
+@@ -46,29 +48,29 @@ GridGameListView::GridGameListView(Window* window, FileData* root) :
+ 	populateList(root->getChildrenListToDisplay());
+ 
+ 	// metadata labels + values
+-	mLblRating.setText("Rating: ");
++	mLblRating.setText(tr("Rating: "));
+ 	addChild(&mLblRating);
+ 	addChild(&mRating);
+-	mLblReleaseDate.setText("Released: ");
++	mLblReleaseDate.setText(tr("Released: "));
+ 	addChild(&mLblReleaseDate);
+ 	addChild(&mReleaseDate);
+-	mLblDeveloper.setText("Developer: ");
++	mLblDeveloper.setText(tr("Developer: "));
+ 	addChild(&mLblDeveloper);
+ 	addChild(&mDeveloper);
+-	mLblPublisher.setText("Publisher: ");
++	mLblPublisher.setText(tr("Publisher: "));
+ 	addChild(&mLblPublisher);
+ 	addChild(&mPublisher);
+-	mLblGenre.setText("Genre: ");
++	mLblGenre.setText(tr("Genre: "));
+ 	addChild(&mLblGenre);
+ 	addChild(&mGenre);
+-	mLblPlayers.setText("Players: ");
++	mLblPlayers.setText(tr("Players: "));
+ 	addChild(&mLblPlayers);
+ 	addChild(&mPlayers);
+-	mLblLastPlayed.setText("Last played: ");
++	mLblLastPlayed.setText(tr("Last played: "));
+ 	addChild(&mLblLastPlayed);
+ 	mLastPlayed.setDisplayRelative(true);
+ 	addChild(&mLastPlayed);
+-	mLblPlayCount.setText("Times played: ");
++	mLblPlayCount.setText(tr("Times played: "));
+ 	addChild(&mLblPlayCount);
+ 	addChild(&mPlayCount);
+ 
+@@ -178,7 +180,7 @@ void GridGameListView::populateList(const std::vector<FileData*>& files)
+ 	{
+ 		for (auto it = files.cbegin(); it != files.cend(); it++)
+ 		{
+-			mGrid.add((*it)->getName(), getImagePath(*it), *it);
++			mGrid.add((*it)->menuText((*it)->getName()), getImagePath(*it), *it);
+ 		}
+ 	}
+ 	else
+@@ -327,16 +329,16 @@ void GridGameListView::updateInfoPanel()
+ 		mMarquee.setImageAsync(file->getMarqueePath());
+ 		mImage.setImageAsync(file->getImagePath());
+ 
+-		mDescription.setText(file->metadata.get("desc"));
++		mDescription.setText(file->menuText(file->metadata.get("desc")));
+ 		mDescContainer.reset();
+ 
+ 		mRating.setValue(file->metadata.get("rating"));
+ 		mReleaseDate.setValue(file->metadata.get("releasedate"));
+-		mDeveloper.setValue(file->metadata.get("developer"));
+-		mPublisher.setValue(file->metadata.get("publisher"));
+-		mGenre.setValue(file->metadata.get("genre"));
++		mDeveloper.setValue(trUnknown(file->metadata.get("developer")));
++		mPublisher.setValue(trUnknown(file->metadata.get("publisher")));
++		mGenre.setValue(trUnknown(file->metadata.get("genre")));
+ 		mPlayers.setValue(file->metadata.get("players"));
+-		mName.setValue(file->metadata.get("name"));
++		mName.setValue(file->menuText(file->metadata.get("name")));
+ 
+ 		if(file->getType() == GAME)
+ 		{
+@@ -378,7 +380,7 @@ void GridGameListView::updateInfoPanel()
+ void GridGameListView::addPlaceholder()
+ {
+ 	// empty grid - add a placeholder
+-	FileData* placeholder = new FileData(PLACEHOLDER, "<No Entries Found>", this->mRoot->getSystem()->getSystemEnvData(), this->mRoot->getSystem());
++	FileData* placeholder = new FileData(PLACEHOLDER, tr("<No Entries Found>"), this->mRoot->getSystem()->getSystemEnvData(), this->mRoot->getSystem());
+ 	mGrid.add(placeholder->getName(), "", placeholder);
+ }
+ 
+diff --git a/es-app/src/views/gamelist/VideoGameListView.cpp b/es-app/src/views/gamelist/VideoGameListView.cpp
+index 632b2de..f64d012 100644
+--- a/es-app/src/views/gamelist/VideoGameListView.cpp
++++ b/es-app/src/views/gamelist/VideoGameListView.cpp
+@@ -1,5 +1,7 @@
+ #include "views/gamelist/VideoGameListView.h"
+ 
++#include "LocaleES.h"
++
+ #include "animations/LambdaAnimation.h"
+ #ifdef _OMX_
+ #include "components/VideoPlayerComponent.h"
+@@ -80,29 +82,29 @@ VideoGameListView::VideoGameListView(Window* window, FileData* root) :
+ 	addChild(&mMarquee);
+ 
+ 	// metadata labels + values
+-	mLblRating.setText("Rating: ");
++	mLblRating.setText(tr("Rating: "));
+ 	addChild(&mLblRating);
+ 	addChild(&mRating);
+-	mLblReleaseDate.setText("Released: ");
++	mLblReleaseDate.setText(tr("Released: "));
+ 	addChild(&mLblReleaseDate);
+ 	addChild(&mReleaseDate);
+-	mLblDeveloper.setText("Developer: ");
++	mLblDeveloper.setText(tr("Developer: "));
+ 	addChild(&mLblDeveloper);
+ 	addChild(&mDeveloper);
+-	mLblPublisher.setText("Publisher: ");
++	mLblPublisher.setText(tr("Publisher: "));
+ 	addChild(&mLblPublisher);
+ 	addChild(&mPublisher);
+-	mLblGenre.setText("Genre: ");
++	mLblGenre.setText(tr("Genre: "));
+ 	addChild(&mLblGenre);
+ 	addChild(&mGenre);
+-	mLblPlayers.setText("Players: ");
++	mLblPlayers.setText(tr("Players: "));
+ 	addChild(&mLblPlayers);
+ 	addChild(&mPlayers);
+-	mLblLastPlayed.setText("Last played: ");
++	mLblLastPlayed.setText(tr("Last played: "));
+ 	addChild(&mLblLastPlayed);
+ 	mLastPlayed.setDisplayRelative(true);
+ 	addChild(&mLastPlayed);
+-	mLblPlayCount.setText("Times played: ");
++	mLblPlayCount.setText(tr("Times played: "));
+ 	addChild(&mLblPlayCount);
+ 	addChild(&mPlayCount);
+ 
+@@ -270,16 +272,16 @@ void VideoGameListView::updateInfoPanel()
+ 		mMarquee.setImageAsync(file->getMarqueePath());
+ 		mImage.setImageAsync(file->getImagePath());
+ 
+-		mDescription.setText(file->metadata.get("desc"));
++		mDescription.setText(file->menuText(file->metadata.get("desc")));
+ 		mDescContainer.reset();
+ 
+ 		mRating.setValue(file->metadata.get("rating"));
+ 		mReleaseDate.setValue(file->metadata.get("releasedate"));
+-		mDeveloper.setValue(file->metadata.get("developer"));
+-		mPublisher.setValue(file->metadata.get("publisher"));
+-		mGenre.setValue(file->metadata.get("genre"));
++		mDeveloper.setValue(trUnknown(file->metadata.get("developer")));
++		mPublisher.setValue(trUnknown(file->metadata.get("publisher")));
++		mGenre.setValue(trUnknown(file->metadata.get("genre")));
+ 		mPlayers.setValue(file->metadata.get("players"));
+-		mName.setValue(file->metadata.get("name"));
++		mName.setValue(file->menuText(file->metadata.get("name")));
+ 
+ 		if(file->getType() == GAME)
+ 		{
+diff --git a/es-core/CMakeLists.txt b/es-core/CMakeLists.txt
+index c22459f..c1f245d 100644
+--- a/es-core/CMakeLists.txt
++++ b/es-core/CMakeLists.txt
+@@ -10,6 +10,7 @@ set(CORE_HEADERS
+ 	${CMAKE_CURRENT_SOURCE_DIR}/src/ImageIO.h
+ 	${CMAKE_CURRENT_SOURCE_DIR}/src/InputConfig.h
+ 	${CMAKE_CURRENT_SOURCE_DIR}/src/InputManager.h
++	${CMAKE_CURRENT_SOURCE_DIR}/src/LocaleES.h
+ 	${CMAKE_CURRENT_SOURCE_DIR}/src/Log.h
+ 	${CMAKE_CURRENT_SOURCE_DIR}/src/MameNames.h
+ 	${CMAKE_CURRENT_SOURCE_DIR}/src/platform.h
+@@ -90,6 +91,7 @@ set(CORE_SOURCES
+ 	${CMAKE_CURRENT_SOURCE_DIR}/src/ImageIO.cpp
+ 	${CMAKE_CURRENT_SOURCE_DIR}/src/InputConfig.cpp
+ 	${CMAKE_CURRENT_SOURCE_DIR}/src/InputManager.cpp
++	${CMAKE_CURRENT_SOURCE_DIR}/src/LocaleES.cpp
+ 	${CMAKE_CURRENT_SOURCE_DIR}/src/Log.cpp
+ 	${CMAKE_CURRENT_SOURCE_DIR}/src/MameNames.cpp
+ 	${CMAKE_CURRENT_SOURCE_DIR}/src/platform.cpp
+diff --git a/es-core/src/LocaleES.cpp b/es-core/src/LocaleES.cpp
+new file mode 100644
+index 0000000..6728d79
+--- /dev/null
++++ b/es-core/src/LocaleES.cpp
+@@ -0,0 +1,261 @@
++#include "LocaleES.h"
++
++#include "utils/FileSystemUtil.h"
++#include "Log.h"
++#include "Settings.h"
++#include <algorithm>
++#include <fstream>
++
++namespace
++{
++	void trim(std::string& s)
++	{
++		const char* ws = " \t\r\n";
++		const size_t b = s.find_first_not_of(ws);
++		if(b == std::string::npos)
++		{
++			s.clear();
++			return;
++		}
++		s = s.substr(b, s.find_last_not_of(ws) - b + 1);
++	}
++
++	// "\n" written in a file means a line break
++	std::string decodeNewlines(const std::string& text)
++	{
++		std::string out;
++		out.reserve(text.size());
++		for(size_t i = 0; i < text.size(); ++i)
++		{
++			if(text[i] == '\\' && i + 1 < text.size() && text[i + 1] == 'n')
++			{
++				out += '\n';
++				++i;
++			}
++			else
++				out += text[i];
++		}
++		return out;
++	}
++
++	// Same key whatever the case (ASCII) and the spaces or line breaks
++	std::string normalizeKey(const std::string& text)
++	{
++		std::string out;
++		out.reserve(text.size());
++		bool space = false;
++		for(char c : text)
++		{
++			if(c == ' ' || c == '\t' || c == '\r' || c == '\n')
++			{
++				space = true;
++				continue;
++			}
++			if(space && !out.empty())
++				out += ' ';
++			space = false;
++			out += (c >= 'A' && c <= 'Z') ? (char)(c - 'A' + 'a') : c;
++		}
++		return out;
++	}
++
++	// A language code is a file name: letters, digits, '_' and '-' only
++	bool validCode(const std::string& code)
++	{
++		if(code.empty() || code.size() > 16)
++			return false;
++		for(char c : code)
++			if(!((c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') || c == '_' || c == '-'))
++				return false;
++		return true;
++	}
++}
++
++LocaleES& LocaleES::getInstance()
++{
++	static LocaleES instance;
++	return instance;
++}
++
++std::string LocaleES::getLanguageDir()
++{
++	return Utils::FileSystem::getHomePath() + "/.emulationstation/lang";
++}
++
++// Limits that keep a damaged or wrong file from slowing EmulationStation down:
++// the longest real text is a few hundred characters.
++#define MAX_FILE_SIZE (1024 * 1024)
++#define MAX_TEXT_SIZE 2000
++
++bool LocaleES::loadFile(const std::string& path)
++{
++	std::ifstream in(path, std::ios::binary | std::ios::ate);
++	if(!in.is_open())
++		return false;
++	if(in.tellg() > MAX_FILE_SIZE)
++	{
++		LOG(LogWarning) << "Language: " << path << " is larger than 1 MB, ignored";
++		return false;
++	}
++	in.seekg(0);
++
++	std::string line;
++	int count = 0;
++	bool first = true;
++	while(std::getline(in, line))
++	{
++		if(first)
++		{
++			// UTF-8 byte order mark
++			if(line.size() >= 3 && line.compare(0, 3, "\xEF\xBB\xBF") == 0)
++				line.erase(0, 3);
++			first = false;
++		}
++		trim(line);
++		if(line.empty() || line[0] == '#' || line[0] == ';' || line[0] == '[')
++			continue;
++
++		const size_t eq = line.find('=');
++		if(eq == std::string::npos)
++			continue;
++
++		std::string key = line.substr(0, eq);
++		std::string value = line.substr(eq + 1);
++		trim(key);
++		trim(value);
++		if(key.empty() || value.empty() || key.size() > MAX_TEXT_SIZE || value.size() > MAX_TEXT_SIZE)
++			continue;
++
++		mTranslations[normalizeKey(decodeNewlines(key))] = decodeNewlines(value);
++		++count;
++	}
++
++	LOG(LogInfo) << "Language: " << count << " translations read from " << path;
++	return count > 0;
++}
++
++bool LocaleES::loadFromSettings()
++{
++	std::string lang = Settings::getInstance()->getString("Language");
++	if(!validCode(lang))
++		lang = "en";
++
++	mTranslations.clear();
++	{
++		std::lock_guard<std::mutex> lock(mMissingMutex);
++		mMissing.clear();
++	}
++	mLanguage = lang;
++
++	// es-language-patch-1: lets the installers recognise this EmulationStation
++	LOG(LogInfo) << "Interface language: " << lang << " (es-language-patch-1)";
++
++	// English is built in. An en.ini file, if someone writes one, overrides it.
++	const std::string path = getLanguageDir() + "/" + lang + ".ini";
++	if(lang == "en" && !Utils::FileSystem::exists(path))
++		return true;
++
++	if(!loadFile(path))
++	{
++		LOG(LogWarning) << "Language \"" << lang << "\": no usable file " << path << ", using English";
++		mTranslations.clear();
++		mLanguage = "en";
++		return false;
++	}
++	return true;
++}
++
++std::string LocaleES::translate(const std::string& key) const
++{
++	if(mTranslations.empty() || key.empty())
++		return key;
++
++	auto it = mTranslations.find(normalizeKey(key));
++	if(it != mTranslations.cend())
++		return it->second;
++
++	if(Settings::getInstance()->getBool("Debug"))
++	{
++		std::lock_guard<std::mutex> lock(mMissingMutex);
++		if(mMissing.insert(key).second)
++			LOG(LogDebug) << "Language \"" << mLanguage << "\": no translation for \"" << key << "\"";
++	}
++	return key;
++}
++
++std::vector<std::string> LocaleES::getAvailableLanguages()
++{
++	std::vector<std::string> codes;
++	codes.push_back("en");
++
++	const std::string dir = getLanguageDir();
++	if(Utils::FileSystem::isDirectory(dir))
++	{
++		std::vector<std::string> found;
++		for(auto& file : Utils::FileSystem::getDirContent(dir))
++		{
++			if(!Utils::FileSystem::isRegularFile(file) || Utils::FileSystem::getExtension(file) != ".ini")
++				continue;
++			const std::string code = Utils::FileSystem::getStem(file);
++			if(validCode(code) && code != "en")
++				found.push_back(code);
++		}
++		std::sort(found.begin(), found.end());
++		codes.insert(codes.end(), found.begin(), found.end());
++	}
++	return codes;
++}
++
++std::string LocaleES::getLanguageName(const std::string& code)
++{
++	std::ifstream in(getLanguageDir() + "/" + code + ".ini");
++	std::string line;
++	bool meta = false;
++	bool first = true;
++	while(in.is_open() && std::getline(in, line))
++	{
++		if(first && line.size() >= 3 && line.compare(0, 3, "\xEF\xBB\xBF") == 0)
++			line.erase(0, 3);
++		first = false;
++		trim(line);
++		if(line.empty() || line[0] == '#' || line[0] == ';')
++			continue;
++		if(line[0] == '[')
++		{
++			meta = (normalizeKey(line) == "[meta]");
++			continue;
++		}
++		const size_t eq = line.find('=');
++		if(meta && eq != std::string::npos)
++		{
++			std::string key = line.substr(0, eq), value = line.substr(eq + 1);
++			trim(key);
++			trim(value);
++			if(normalizeKey(key) == "name" && !value.empty())
++				return value;
++		}
++	}
++
++	if(code == "en")
++		return "English";
++	std::string upper = code;
++	std::transform(upper.begin(), upper.end(), upper.begin(), [](unsigned char c) { return (char)toupper(c); });
++	return upper;
++}
++
++std::string trf(const std::string& text, std::initializer_list<std::string> args)
++{
++	std::string out = tr(text);
++	int n = 1;
++	for(const std::string& arg : args)
++	{
++		const std::string mark = "%" + std::to_string(n++);
++		size_t pos = 0;
++		while((pos = out.find(mark, pos)) != std::string::npos)
++		{
++			out.replace(pos, mark.size(), arg);
++			pos += arg.size();
++		}
++	}
++	return out;
++}
+diff --git a/es-core/src/LocaleES.h b/es-core/src/LocaleES.h
+new file mode 100644
+index 0000000..f5411de
+--- /dev/null
++++ b/es-core/src/LocaleES.h
+@@ -0,0 +1,64 @@
++#pragma once
++#ifndef ES_CORE_LOCALE_ES_H
++#define ES_CORE_LOCALE_ES_H
++
++// Runtime translation of the user interface.
++//
++// The idea and the file format come from ES-X by Renetrox
++// (https://github.com/Renetrox/EmulationStation-X, MIT): one .ini file per
++// language in ~/.emulationstation/lang/<code>.ini, "ENGLISH TEXT=translation"
++// lines, [SECTIONS] and # comments ignored, NAME= in [META] is the name shown
++// in the menu. Keys are matched without regard to case or repeated spaces.
++//
++// English is built in: with "en" (the default) no file is read and every
++// string is returned unchanged, at the cost of one test.
++
++#include <initializer_list>
++#include <map>
++#include <mutex>
++#include <set>
++#include <string>
++#include <unordered_map>
++#include <vector>
++
++class LocaleES
++{
++public:
++	static LocaleES& getInstance();
++
++	// Reads the "Language" setting and loads its file. Returns false when the
++	// file is missing or empty: the interface then stays in English.
++	bool loadFromSettings();
++
++	const std::string& getLanguage() const { return mLanguage; }
++
++	std::string translate(const std::string& key) const;
++
++	// Language codes that can be chosen: "en", then every .ini file found.
++	static std::vector<std::string> getAvailableLanguages();
++	// Display name of a language: NAME= of its file, or the code in capitals.
++	static std::string getLanguageName(const std::string& code);
++	static std::string getLanguageDir();
++
++private:
++	LocaleES() : mLanguage("en") {}
++	bool loadFile(const std::string& path);
++
++	std::string mLanguage;
++	std::unordered_map<std::string, std::string> mTranslations;
++
++	mutable std::mutex mMissingMutex;
++	mutable std::set<std::string> mMissing; // logged once each, with --debug
++};
++
++// Translates an interface string. Unknown strings come back unchanged.
++inline std::string tr(const std::string& text) { return LocaleES::getInstance().translate(text); }
++
++// Game list metadata: "unknown" is the stored default of developer, publisher and genre.
++inline std::string trUnknown(const std::string& value) { return value == "unknown" ? tr(value) : value; }
++
++// Translates, then replaces %1, %2... with the arguments (no printf: a wrong
++// translation file can never crash EmulationStation).
++std::string trf(const std::string& text, std::initializer_list<std::string> args);
++
++#endif // ES_CORE_LOCALE_ES_H
+diff --git a/es-core/src/Settings.cpp b/es-core/src/Settings.cpp
+index 436c95a..04ecf85 100644
+--- a/es-core/src/Settings.cpp
++++ b/es-core/src/Settings.cpp
+@@ -100,6 +100,7 @@ void Settings::setDefaults()
+ 
+ 	mStringMap["TransitionStyle"] = "fade";
+ 	mStringMap["ThemeSet"] = "";
++	mStringMap["Language"] = "en";
+ 	mStringMap["ScreenSaverBehavior"] = "dim";
+ 	mStringMap["Scraper"] = "TheGamesDB";
+ 	mStringMap["GamelistViewStyle"] = "automatic";
+diff --git a/es-core/src/components/ButtonComponent.cpp b/es-core/src/components/ButtonComponent.cpp
+index d0f47ce..f17998d 100644
+--- a/es-core/src/components/ButtonComponent.cpp
++++ b/es-core/src/components/ButtonComponent.cpp
+@@ -2,6 +2,7 @@
+ 
+ #include "resources/Font.h"
+ #include "utils/StringUtil.h"
++#include "LocaleES.h"
+ 
+ ButtonComponent::ButtonComponent(Window* window, const std::string& text, const std::string& helpText, const std::function<void()>& func) : GuiComponent(window),
+ 	mBox(window, ":/button.png"),
+@@ -39,8 +40,8 @@ bool ButtonComponent::input(InputConfig* config, Input input)
+ 
+ void ButtonComponent::setText(const std::string& text, const std::string& helpText)
+ {
+-	mText = Utils::String::toUpper(text);
+-	mHelpText = helpText;
++	mText = Utils::String::toUpper(tr(text));
++	mHelpText = tr(helpText);
+ 
+ 	mTextCache = std::unique_ptr<TextCache>(mFont->buildTextCache(mText, 0, 0, getCurTextColor()));
+ 
+diff --git a/es-core/src/components/DateTimeComponent.cpp b/es-core/src/components/DateTimeComponent.cpp
+index c1e719b..1c6351a 100644
+--- a/es-core/src/components/DateTimeComponent.cpp
++++ b/es-core/src/components/DateTimeComponent.cpp
+@@ -1,5 +1,7 @@
+ #include "components/DateTimeComponent.h"
+ 
++#include "LocaleES.h"
++
+ #include "utils/StringUtil.h"
+ #include "Log.h"
+ #include "Settings.h"
+@@ -47,6 +49,13 @@ void DateTimeComponent::onTextChanged()
+ 	TextComponent::onTextChanged();
+ }
+ 
++// "3 days ago": English text kept as the key, "%1 days ago" style keys for other languages
++std::string DateTimeComponent::relativeTime(int count, const std::string& unit)
++{
++	const std::string key = "%1 " + unit + (count > 1 ? "s" : "") + " ago";
++	return trf(key, { std::to_string(count) });
++}
++
+ std::string DateTimeComponent::getDisplayString() const
+ {
+ 	if(std::difftime(mTime.getTime(), Utils::Time::BLANK_DATE) == 0.0) {
+@@ -56,27 +65,23 @@ std::string DateTimeComponent::getDisplayString() const
+ 	if (mDisplayRelative) {
+ 		//relative time
+ 		if(mTime.getTime() == Utils::Time::NOT_A_DATE_TIME)
+-			return "never";
++			return tr("never");
+ 
+ 		Utils::Time::DateTime now(Utils::Time::now());
+ 		Utils::Time::Duration dur(now.getTime() - mTime.getTime());
+ 
+-		char buf[64];
+-
+ 		if(dur.getDays() > 0)
+-			sprintf(buf, "%d day%s ago", dur.getDays(), (dur.getDays() > 1) ? "s" : "");
++			return relativeTime(dur.getDays(), "day");
+ 		else if(dur.getHours() > 0)
+-			sprintf(buf, "%d hour%s ago", dur.getHours(), (dur.getHours() > 1) ? "s" : "");
++			return relativeTime(dur.getHours(), "hour");
+ 		else if(dur.getMinutes() > 0)
+-			sprintf(buf, "%d minute%s ago", dur.getMinutes(), (dur.getMinutes() > 1) ? "s" : "");
++			return relativeTime(dur.getMinutes(), "minute");
+ 		else
+-			sprintf(buf, "%d second%s ago", dur.getSeconds(), (dur.getSeconds() > 1) ? "s" : "");
+-
+-		return std::string(buf);
++			return relativeTime(dur.getSeconds(), "second");
+ 	}
+ 
+ 	if(mTime.getTime() == Utils::Time::NOT_A_DATE_TIME)
+-		return "unknown";
++		return tr("unknown");
+ 
+ 	return Utils::Time::timeToString(mTime.getTime(), mFormat);
+ }
+diff --git a/es-core/src/components/DateTimeComponent.h b/es-core/src/components/DateTimeComponent.h
+index 37f6ae8..35e4568 100644
+--- a/es-core/src/components/DateTimeComponent.h
++++ b/es-core/src/components/DateTimeComponent.h
+@@ -27,6 +27,7 @@ public:
+ 
+ 	static std::string getDateformat() { return "%m/%d/%Y"; }
+ 	static std::string getDateformatTip() { return "MM/DD/YYYY"; }
++	static std::string relativeTime(int count, const std::string& unit);
+ 
+ protected:
+ 	void onTextChanged() override;
+diff --git a/es-core/src/components/DateTimeEditComponent.cpp b/es-core/src/components/DateTimeEditComponent.cpp
+index 5c06e9e..53eefb2 100644
+--- a/es-core/src/components/DateTimeEditComponent.cpp
++++ b/es-core/src/components/DateTimeEditComponent.cpp
+@@ -1,5 +1,8 @@
+ #include "components/DateTimeEditComponent.h"
+ 
++#include "components/DateTimeComponent.h"
++#include "LocaleES.h"
++
+ #include "DateTimeComponent.h"
+ #include "resources/Font.h"
+ #include "utils/StringUtil.h"
+@@ -201,30 +204,26 @@ std::string DateTimeEditComponent::getDisplayString(DisplayMode mode) const
+ 		break;
+ 	case DISP_DATE_TIME:
+ 		if(mTime.getTime() == Utils::Time::NOT_A_DATE_TIME)
+-			return "unknown";
++			return tr("unknown");
+ 		fmt = DateTimeComponent::getDateformat() + " %H:%M:%S";
+ 		break;
+ 	case DISP_RELATIVE_TO_NOW:
+ 		{
+ 			//relative time
+ 			if(mTime.getTime() == Utils::Time::NOT_A_DATE_TIME)
+-				return "never";
++				return tr("never");
+ 
+ 			Utils::Time::DateTime now(Utils::Time::now());
+ 			Utils::Time::Duration dur(now.getTime() - mTime.getTime());
+ 
+-			char buf[64];
+-
+ 			if(dur.getDays() > 0)
+-				sprintf(buf, "%d day%s ago", dur.getDays(), (dur.getDays() > 1) ? "s" : "");
++				return DateTimeComponent::relativeTime(dur.getDays(), "day");
+ 			else if(dur.getHours() > 0)
+-				sprintf(buf, "%d hour%s ago", dur.getHours(), (dur.getHours() > 1) ? "s" : "");
++				return DateTimeComponent::relativeTime(dur.getHours(), "hour");
+ 			else if(dur.getMinutes() > 0)
+-				sprintf(buf, "%d minute%s ago", dur.getMinutes(), (dur.getMinutes() > 1) ? "s" : "");
++				return DateTimeComponent::relativeTime(dur.getMinutes(), "minute");
+ 			else
+-				sprintf(buf, "%d second%s ago", dur.getSeconds(), (dur.getSeconds() > 1) ? "s" : "");
+-
+-			return std::string(buf);
++				return DateTimeComponent::relativeTime(dur.getSeconds(), "second");
+ 		}
+ 		break;
+ 	}
+diff --git a/es-core/src/components/HelpComponent.cpp b/es-core/src/components/HelpComponent.cpp
+index 1d7ef55..f4f18c1 100644
+--- a/es-core/src/components/HelpComponent.cpp
++++ b/es-core/src/components/HelpComponent.cpp
+@@ -1,5 +1,7 @@
+ #include "components/HelpComponent.h"
+ 
++#include "LocaleES.h"
++
+ #include "components/ComponentGrid.h"
+ #include "components/ImageComponent.h"
+ #include "components/TextComponent.h"
+@@ -77,7 +79,7 @@ void HelpComponent::updateGrid()
+ 		icon->setResize(0, height);
+ 		icons.push_back(icon);
+ 
+-		auto lbl = std::make_shared<TextComponent>(mWindow, Utils::String::toUpper(it->second), font, mStyle.textColor);
++		auto lbl = std::make_shared<TextComponent>(mWindow, Utils::String::toUpper(tr(it->second)), font, mStyle.textColor);
+ 		labels.push_back(lbl);
+ 
+ 		width += icon->getSize().x() + lbl->getSize().x() + ICON_TEXT_SPACING + ENTRY_SPACING;
+diff --git a/es-core/src/components/MenuComponent.cpp b/es-core/src/components/MenuComponent.cpp
+index 2e60b59..40a5147 100644
+--- a/es-core/src/components/MenuComponent.cpp
++++ b/es-core/src/components/MenuComponent.cpp
+@@ -34,7 +34,7 @@ MenuComponent::MenuComponent(Window* window, const char* title, const std::share
+ 
+ void MenuComponent::setTitle(const char* title, const std::shared_ptr<Font>& font)
+ {
+-	mTitle->setText(Utils::String::toUpper(title));
++	mTitle->setText(Utils::String::toUpper(tr(title)));
+ 	mTitle->setFont(font);
+ }
+ 
+diff --git a/es-core/src/components/MenuComponent.h b/es-core/src/components/MenuComponent.h
+index ad2f69d..9d17c31 100644
+--- a/es-core/src/components/MenuComponent.h
++++ b/es-core/src/components/MenuComponent.h
+@@ -7,6 +7,7 @@
+ #include "components/NinePatchComponent.h"
+ #include "components/TextComponent.h"
+ #include "utils/StringUtil.h"
++#include "LocaleES.h"
+ 
+ class ButtonComponent;
+ class ImageComponent;
+@@ -28,7 +29,7 @@ public:
+ 	inline void addWithLabel(const std::string& label, const std::shared_ptr<GuiComponent>& comp, bool setCursorHere = false, bool invert_when_selected = true)
+ 	{
+ 		ComponentListRow row;
+-		row.addElement(std::make_shared<TextComponent>(mWindow, Utils::String::toUpper(label), Font::get(FONT_SIZE_MEDIUM), 0x777777FF), true);
++		row.addElement(std::make_shared<TextComponent>(mWindow, Utils::String::toUpper(tr(label)), Font::get(FONT_SIZE_MEDIUM), 0x777777FF), true);
+ 		row.addElement(comp, false, invert_when_selected);
+ 		addRow(row, setCursorHere);
+ 	}
+diff --git a/es-core/src/components/OptionListComponent.h b/es-core/src/components/OptionListComponent.h
+index bf922ac..06a7057 100644
+--- a/es-core/src/components/OptionListComponent.h
++++ b/es-core/src/components/OptionListComponent.h
+@@ -3,6 +3,7 @@
+ #define ES_CORE_COMPONENTS_OPTION_LIST_COMPONENT_H
+ 
+ #include "GuiComponent.h"
++#include "LocaleES.h"
+ #include "Log.h"
+ #include "Window.h"
+ 
+@@ -292,9 +293,7 @@ private:
+ 		if(mMultiSelect)
+ 		{
+ 			// display # selected
+-			std::stringstream ss;
+-			ss << getSelectedObjects().size() << " SELECTED";
+-			mText.setText(ss.str());
++			mText.setText(trf("%1 SELECTED", { std::to_string(getSelectedObjects().size()) }));
+ 			mText.setSize(0, mText.getSize().y());
+ 			setSize(mText.getSize().x() + mRightArrow.getSize().x() + 24, mText.getSize().y());
+ 			if(mParent) // hack since theres no "on child size changed" callback atm...
+diff --git a/es-core/src/guis/GuiDetectDevice.cpp b/es-core/src/guis/GuiDetectDevice.cpp
+index 45d9a6b..b34112c 100644
+--- a/es-core/src/guis/GuiDetectDevice.cpp
++++ b/es-core/src/guis/GuiDetectDevice.cpp
+@@ -1,5 +1,7 @@
+ #include "guis/GuiDetectDevice.h"
+ 
++#include "LocaleES.h"
++
+ #include "components/TextComponent.h"
+ #include "guis/GuiInputConfig.h"
+ #include "utils/FileSystemUtil.h"
+@@ -21,7 +23,7 @@ GuiDetectDevice::GuiDetectDevice(Window* window, bool firstRun, const std::funct
+ 	addChild(&mGrid);
+ 
+ 	// title
+-	mTitle = std::make_shared<TextComponent>(mWindow, firstRun ? "WELCOME" : "CONFIGURE INPUT",
++	mTitle = std::make_shared<TextComponent>(mWindow, tr(firstRun ? "WELCOME" : "CONFIGURE INPUT"),
+ 		Font::get(FONT_SIZE_LARGE), 0x555555FF, ALIGN_CENTER);
+ 	mGrid.setEntry(mTitle, Vector2i(0, 0), false, true, Vector2i(1, 1), GridFlags::BORDER_BOTTOM);
+ 
+@@ -30,18 +32,18 @@ GuiDetectDevice::GuiDetectDevice(Window* window, bool firstRun, const std::funct
+ 	int numDevices = InputManager::getInstance()->getNumJoysticks();
+ 
+ 	if(numDevices > 0)
+-		deviceInfo << numDevices << " GAMEPAD" << (numDevices > 1 ? "S" : "") << " DETECTED";
++		deviceInfo << trf(numDevices > 1 ? "%1 GAMEPADS DETECTED" : "%1 GAMEPAD DETECTED", { std::to_string(numDevices) });
+ 	else
+-		deviceInfo << "NO GAMEPADS DETECTED";
++		deviceInfo << tr("NO GAMEPADS DETECTED");
+ 	mDeviceInfo = std::make_shared<TextComponent>(mWindow, deviceInfo.str(), Font::get(FONT_SIZE_SMALL), 0x999999FF, ALIGN_CENTER);
+ 	mGrid.setEntry(mDeviceInfo, Vector2i(0, 1), false, true);
+ 
+ 	// message
+-	mMsg1 = std::make_shared<TextComponent>(mWindow, "HOLD A BUTTON ON YOUR DEVICE TO CONFIGURE IT.", Font::get(FONT_SIZE_SMALL), 0x777777FF, ALIGN_CENTER);
++	mMsg1 = std::make_shared<TextComponent>(mWindow, tr("HOLD A BUTTON ON YOUR DEVICE TO CONFIGURE IT."), Font::get(FONT_SIZE_SMALL), 0x777777FF, ALIGN_CENTER);
+ 	mGrid.setEntry(mMsg1, Vector2i(0, 2), false, true);
+ 
+ 	const char* msg2str = firstRun ? "PRESS F4 TO QUIT AT ANY TIME." : "PRESS ESC TO CANCEL.";
+-	mMsg2 = std::make_shared<TextComponent>(mWindow, msg2str, Font::get(FONT_SIZE_SMALL), 0x777777FF, ALIGN_CENTER);
++	mMsg2 = std::make_shared<TextComponent>(mWindow, tr(msg2str), Font::get(FONT_SIZE_SMALL), 0x777777FF, ALIGN_CENTER);
+ 	mGrid.setEntry(mMsg2, Vector2i(0, 3), false, true);
+ 
+ 	// currently held device
+diff --git a/es-core/src/guis/GuiInputConfig.cpp b/es-core/src/guis/GuiInputConfig.cpp
+index 3945aee..6acd0a4 100644
+--- a/es-core/src/guis/GuiInputConfig.cpp
++++ b/es-core/src/guis/GuiInputConfig.cpp
+@@ -3,6 +3,7 @@
+ #include "components/ButtonComponent.h"
+ #include "components/MenuComponent.h"
+ #include "guis/GuiMsgBox.h"
++#include "LocaleES.h"
+ #include "InputManager.h"
+ #include "Log.h"
+ #include "Window.h"
+@@ -68,20 +69,20 @@ GuiInputConfig::GuiInputConfig(Window* window, InputConfig* target, bool reconfi
+ 	// 0 is a spacer row
+ 	mGrid.setEntry(std::make_shared<GuiComponent>(mWindow), Vector2i(0, 0), false);
+ 
+-	mTitle = std::make_shared<TextComponent>(mWindow, "CONFIGURING", Font::get(FONT_SIZE_LARGE), 0x555555FF, ALIGN_CENTER);
++	mTitle = std::make_shared<TextComponent>(mWindow, tr("CONFIGURING"), Font::get(FONT_SIZE_LARGE), 0x555555FF, ALIGN_CENTER);
+ 	mGrid.setEntry(mTitle, Vector2i(0, 1), false, true);
+ 
+ 	std::stringstream ss;
+ 	if(target->getDeviceId() == DEVICE_KEYBOARD)
+-		ss << "KEYBOARD";
++		ss << tr("KEYBOARD");
+ 	else if(target->getDeviceId() == DEVICE_CEC)
+ 		ss << "CEC";
+ 	else
+-		ss << "GAMEPAD " << (target->getDeviceId() + 1);
++		ss << trf("GAMEPAD %1", { std::to_string(target->getDeviceId() + 1) });
+ 	mSubtitle1 = std::make_shared<TextComponent>(mWindow, Utils::String::toUpper(ss.str()), Font::get(FONT_SIZE_MEDIUM), 0x555555FF, ALIGN_CENTER);
+ 	mGrid.setEntry(mSubtitle1, Vector2i(0, 2), false, true);
+ 
+-	mSubtitle2 = std::make_shared<TextComponent>(mWindow, "HOLD ANY BUTTON TO SKIP", Font::get(FONT_SIZE_SMALL), 0x999999FF, ALIGN_CENTER);
++	mSubtitle2 = std::make_shared<TextComponent>(mWindow, tr("HOLD ANY BUTTON TO SKIP"), Font::get(FONT_SIZE_SMALL), 0x999999FF, ALIGN_CENTER);
+ 	mSubtitle2->setOpacity(GUI_INPUT_CONFIG_LIST[0].skippable * 255);
+ 	mGrid.setEntry(mSubtitle2, Vector2i(0, 3), false, true);
+ 
+@@ -105,7 +106,10 @@ GuiInputConfig::GuiInputConfig(Window* window, InputConfig* target, bool reconfi
+ 		spacer->setSize(16, 0);
+ 		row.addElement(spacer, false);
+ 
+-		auto text = std::make_shared<TextComponent>(mWindow, GUI_INPUT_CONFIG_LIST[i].dispName, Font::get(FONT_SIZE_MEDIUM), 0x777777FF);
++		// START and SELECT are the names printed on the buttons: never translated
++		const char* dispName = GUI_INPUT_CONFIG_LIST[i].dispName;
++		const bool printed = strcmp(GUI_INPUT_CONFIG_LIST[i].name, "Start") == 0 || strcmp(GUI_INPUT_CONFIG_LIST[i].name, "Select") == 0;
++		auto text = std::make_shared<TextComponent>(mWindow, printed ? std::string(dispName) : tr(dispName), Font::get(FONT_SIZE_MEDIUM), 0x777777FF);
+ 		row.addElement(text, true);
+ 
+ 		auto mapping = std::make_shared<TextComponent>(mWindow, "-NOT DEFINED-", Font::get(FONT_SIZE_MEDIUM, FONT_PATH_LIGHT), 0x999999FF, ALIGN_RIGHT);
+@@ -256,8 +260,8 @@ void GuiInputConfig::update(int deltaTime)
+ 				// crossed the second boundary, update text
+ 				const auto& text = mMappings.at(mHeldInputId);
+ 				std::stringstream ss;
+-				ss << "HOLD FOR " << HOLD_TO_SKIP_MS/1000 - curSec << "S TO SKIP";
+-				text->setText(ss.str());
++				ss << HOLD_TO_SKIP_MS/1000 - curSec;
++				text->setText(trf("HOLD FOR %1S TO SKIP", { ss.str() }));
+ 				text->setColor(0x777777FF);
+ 			}
+ 		}
+@@ -288,13 +292,13 @@ void GuiInputConfig::rowDone()
+ 
+ void GuiInputConfig::setPress(const std::shared_ptr<TextComponent>& text)
+ {
+-	text->setText("PRESS ANYTHING");
++	text->setText(tr("PRESS ANYTHING"));
+ 	text->setColor(0x656565FF);
+ }
+ 
+ void GuiInputConfig::setNotDefined(const std::shared_ptr<TextComponent>& text)
+ {
+-	text->setText("-NOT DEFINED-");
++	text->setText(tr("-NOT DEFINED-"));
+ 	text->setColor(0x999999FF);
+ }
+ 
+@@ -306,7 +310,7 @@ void GuiInputConfig::setAssignedTo(const std::shared_ptr<TextComponent>& text, I
+ 
+ void GuiInputConfig::error(const std::shared_ptr<TextComponent>& text, const std::string& /*msg*/)
+ {
+-	text->setText("ALREADY TAKEN");
++	text->setText(tr("ALREADY TAKEN"));
+ 	text->setColor(0x656565FF);
+ }
+ 
+diff --git a/es-core/src/guis/GuiMsgBox.cpp b/es-core/src/guis/GuiMsgBox.cpp
+index 9db9fff..4501830 100644
+--- a/es-core/src/guis/GuiMsgBox.cpp
++++ b/es-core/src/guis/GuiMsgBox.cpp
+@@ -2,6 +2,7 @@
+ 
+ #include "components/ButtonComponent.h"
+ #include "components/MenuComponent.h"
++#include "LocaleES.h"
+ 
+ #define HORIZONTAL_PADDING_PX 20
+ 
+@@ -14,7 +15,7 @@ GuiMsgBox::GuiMsgBox(Window* window, const std::string& text,
+ 	float width = Renderer::getScreenWidth() * 0.6f; // max width
+ 	float minWidth = Renderer::getScreenWidth() * 0.3f; // minimum width
+ 
+-	mMsg = std::make_shared<TextComponent>(mWindow, text, Font::get(FONT_SIZE_MEDIUM), 0x777777FF, ALIGN_CENTER);
++	mMsg = std::make_shared<TextComponent>(mWindow, tr(text), Font::get(FONT_SIZE_MEDIUM), 0x777777FF, ALIGN_CENTER);
+ 	mGrid.setEntry(mMsg, Vector2i(0, 0), false, false);
+ 
+ 	// create the buttons
+@@ -29,11 +30,18 @@ GuiMsgBox::GuiMsgBox(Window* window, const std::string& text,
+ 	{
+ 		mAcceleratorFunc = mButtons.front()->getPressedFunc();
+ 	}else{
+-		for(auto it = mButtons.cbegin(); it != mButtons.cend(); it++)
++		// compare the names given by the caller, not the button text, which may be translated
++		std::vector<std::string> names = { name1 };
++		if(!name2.empty())
++			names.push_back(name2);
++		if(!name3.empty())
++			names.push_back(name3);
++		for(unsigned int i = 0; i < mButtons.size() && i < names.size(); i++)
+ 		{
+-			if(Utils::String::toUpper((*it)->getText()) == "OK" || Utils::String::toUpper((*it)->getText()) == "NO")
++			const std::string up = Utils::String::toUpper(names.at(i));
++			if(up == "OK" || up == "NO")
+ 			{
+-				mAcceleratorFunc = (*it)->getPressedFunc();
++				mAcceleratorFunc = mButtons.at(i)->getPressedFunc();
+ 				break;
+ 			}
+ 		}
+diff --git a/es-core/src/guis/GuiTextEditPopup.cpp b/es-core/src/guis/GuiTextEditPopup.cpp
+index 4c14bdd..34c77e6 100644
+--- a/es-core/src/guis/GuiTextEditPopup.cpp
++++ b/es-core/src/guis/GuiTextEditPopup.cpp
+@@ -3,6 +3,7 @@
+ #include "components/ButtonComponent.h"
+ #include "components/MenuComponent.h"
+ #include "components/TextEditComponent.h"
++#include "LocaleES.h"
+ 
+ GuiTextEditPopup::GuiTextEditPopup(Window* window, const std::string& title, const std::string& initValue,
+ 	const std::function<void(const std::string&)>& okCallback, bool multiLine, const char* acceptBtnText)
+@@ -11,7 +12,7 @@ GuiTextEditPopup::GuiTextEditPopup(Window* window, const std::string& title, con
+ 	addChild(&mBackground);
+ 	addChild(&mGrid);
+ 
+-	mTitle = std::make_shared<TextComponent>(mWindow, Utils::String::toUpper(title), Font::get(FONT_SIZE_LARGE), 0x555555FF, ALIGN_CENTER);
++	mTitle = std::make_shared<TextComponent>(mWindow, Utils::String::toUpper(tr(title)), Font::get(FONT_SIZE_LARGE), 0x555555FF, ALIGN_CENTER);
+ 
+ 	mText = std::make_shared<TextEditComponent>(mWindow);
+ 	mText->setValue(initValue);

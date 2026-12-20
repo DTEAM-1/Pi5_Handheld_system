@@ -15,13 +15,14 @@
 #
 # Needs: RetroPie on Debian Trixie (Raspberry Pi OS 64-bit on Pi 5 or Pi 4, or x86-64).
 # Run it as the RetroPie user (pi), from SSH, without sudo, EmulationStation closed.
-# Menu in English:  BGM_LANG=en bash install.sh     (default: fr)
+# Menu language:    follows EmulationStation (UI settings > Language).
+#                   BGM_LANG=fr|en bash install.sh forces one.
 # Sound card:       BGM_CARD=2 bash install.sh      (default: found by itself)
 # Sound output:     BGM_DEVICE=<n>, BGM_AUDIO=alsa|system  (see bgm-asound.sh)
 # =============================================================================
 set -uo pipefail
 SRC="$(cd "$(dirname "$0")" && pwd)"
-LANG_BGM="${BGM_LANG:-fr}"
+LANG_BGM="${BGM_LANG:-}"
 IMP=/opt/retropie/configs/imp
 B="$IMP/bgm"
 ALL=/opt/retropie/configs/all
@@ -41,7 +42,7 @@ die()  { printf '\nSTOPPED: %s\n' "$*" >&2; exit 1; }
 
 [ "$(id -u)" -ne 0 ] || die "run it as the RetroPie user, without sudo"
 [ -d "$ALL" ] && [ -d "$MENU" ] || die "RetroPie is not installed for this user"
-[[ "$LANG_BGM" =~ ^(fr|en)$ ]] || die "BGM_LANG must be fr or en"
+[[ "$LANG_BGM" =~ ^(fr|en|)$ ]] || die "BGM_LANG must be fr or en"
 sudo true || die "sudo is needed"
 pgrep -f "$ES" >/dev/null && die "quit EmulationStation first (Start, Quit), it rewrites its menu lists when it closes"
 
@@ -82,7 +83,7 @@ PY
   exit 0
 fi
 [ -z "${1:-}" ] || die "usage: bash install.sh [remove]"
-for f in bgm-ctl.sh bgm-player.sh bgm-boutons.py bgm-asound.sh gamelist-bgm.py imp.png; do
+for f in bgm-ctl.sh bgm-player.sh bgm-boutons.py bgm-asound.sh bgm-lang.sh gamelist-bgm.py imp.png; do
   [ -f "$SRC/$f" ] || die "$f is missing next to install.sh"; done
 [ -f "$MENU_SETUP" ] || die "system/retropiemenu-setup.sh is missing: clone the whole repository"
 
@@ -98,6 +99,8 @@ pkill -f 'mpg123 (-o alsa )?-R -a bgm' 2>/dev/null
 mkdir -p "$B" 2>/dev/null || { sudo mkdir -p "$B" && sudo chown "$(id -u):$(id -g)" "$IMP" "$B"; } || die "cannot create $B"
 for f in bgm-ctl.sh bgm-player.sh bgm-asound.sh; do install -m 755 "$SRC/$f" "$B/$f"; done
 for f in bgm-boutons.py gamelist-bgm.py; do install -m 755 "$SRC/$f" "$B/$f"; done
+install -m 644 "$SRC/bgm-lang.sh" "$B/bgm-lang.sh"
+if [ -n "$LANG_BGM" ]; then echo "$LANG_BGM" > "$B/langue"; else rm -f "$B/langue"; fi
 bash "$B/bgm-asound.sh" ${BGM_CARD:+"$BGM_CARD"} || die "could not set up the sound (aplay -l, then BGM_CARD=<n>)"
 
 # ----------------------------------------------------------------- settings
@@ -138,7 +141,7 @@ ok "event scripts in $EV"
 bash "$MENU_SETUP" --bgm || warn "RetroPie menu launcher not installed"
 
 # --------------------------------------------------------------------- menu
-say "Menu: Background Music ($LANG_BGM)"
+say "Menu: Background Music (${LANG_BGM:-language of EmulationStation})"
 if [ -d "$IMP/settings" ]; then        # IMP is installed: its player and menu entries are put aside
   mkdir -p "$I/.imp-original"
   for f in "$I"/*.sh "$I/Settings" "$I/Volume"; do
@@ -161,33 +164,30 @@ if [ -d "$IMP/settings" ]; then        # IMP is installed: its player and menu e
 fi
 mkdir -p "$I/Volume" "$I/Fondu" "$MENU/icons"
 C="$B/bgm-ctl.sh"
-if [ "$LANG_BGM" = en ]; then
-  T_ON="Background music: ON"; T_OFF="Background music: OFF"; T_P="Music paused"; T_R="Music resumed"
-  T_V="Volume: %s %%"; T_F0="No fade"; T_F="Fade: %s s"
-else
-  T_ON="Musique de fond : ON"; T_OFF="Musique de fond : OFF"; T_P="Musique en pause"; T_R="Musique : reprise"
-  T_V="Volume : %s %%"; T_F0="Aucun fondu"; T_F="Fondu : %s s"
-fi
-box() { printf 'dialog --infobox "\\n  %s" 5 34; sleep 1\n' "$1"; }
+# box texts are chosen when the entry runs, in the language of EmulationStation (bgm-lang.sh)
+LT=". $B/bgm-lang.sh"
+box() { printf '%s; dialog --infobox "\\n  %s" 5 34; sleep 1\n' "$LT" "$1"; }
 cat > "$I/Musique on-off.sh" <<EOS
 #!/bin/bash
+$LT
 r=\$($C onoff)
-if [ "\$r" = on ]; then t="$T_ON"; else t="$T_OFF"; fi
+if [ "\$r" = on ]; then t="\$T_ON"; else t="\$T_OFF"; fi
 dialog --infobox "\\n  \$t" 5 34; sleep 1
 EOS
 cat > "$I/Pause - Reprise.sh" <<EOS
 #!/bin/bash
+$LT
 $C pauseman
-if [ -f /dev/shm/bgm.manuel ]; then t="$T_P"; else t="$T_R"; fi
+if [ -f /dev/shm/bgm.manuel ]; then t="\$T_P"; else t="\$T_R"; fi
 dialog --infobox "\\n  \$t" 5 34; sleep 1
 EOS
 printf '#!/bin/bash\n%s precedente\n' "$C" > "$I/Piece precedente.sh"
 printf '#!/bin/bash\n%s suivante\n' "$C" > "$I/Piece suivante.sh"
 for v in 10 20 30 40 50 60 70 80 90 100; do
-  { printf '#!/bin/bash\n%s volume %s\n' "$C" "$v"; box "$(printf "$T_V" "$v")"; } > "$I/Volume/Volume $v.sh"
+  { printf '#!/bin/bash\n%s volume %s\n' "$C" "$v"; box "\$(printf \"\$T_V\" $v)"; } > "$I/Volume/Volume $v.sh"
 done
 for d in 0 10 20 40; do
-  if [ $d = 0 ]; then t="$T_F0"; else t=$(printf "$T_F" $((d / 10))); fi
+  if [ $d = 0 ]; then t='$T_F0'; else t="\$(printf \"\$T_F\" $((d / 10)))"; fi
   { printf '#!/bin/bash\n%s fondu %s\n' "$C" "$d"; box "$t"; } > "$I/Fondu/Fondu $d.sh"
 done
 chmod 755 "$I"/*.sh "$I"/Volume/*.sh "$I"/Fondu/*.sh
@@ -207,7 +207,8 @@ for G in "$GL" "$MENU/gamelist.xml"; do
   if [ -f "$G" ]; then [ -f "$G.before-background-music" ] || cp -p "$G" "$G.before-background-music"
   elif [ "$G" = "$GL" ]; then mkdir -p "$(dirname "$G")"; printf '<?xml version="1.0"?>\n<gameList>\n</gameList>\n' > "$G"
   else continue; fi
-  python3 "$B/gamelist-bgm.py" --lang "$LANG_BGM" "$G" || warn "could not write $G"
+  # names in English: EmulationStation translates them (lang/*.ini); BGM_LANG=fr writes them in French
+  python3 "$B/gamelist-bgm.py" --lang "${LANG_BGM:-en}" "$G" || warn "could not write $G"
 done
 
 # ------------------------------------------------------------------- buttons

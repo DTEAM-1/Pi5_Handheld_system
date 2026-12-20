@@ -17,9 +17,11 @@ It works on its own, so it can be added to another RetroPie system on Debian Tri
 
 ```bash
 git clone https://github.com/DTEAM-1/Pi5_Handheld_system.git
-bash Pi5_Handheld_system/background-music/install.sh             # menu in French
-BGM_LANG=en bash Pi5_Handheld_system/background-music/install.sh # menu in English
+bash Pi5_Handheld_system/background-music/install.sh             # menu in the language of EmulationStation
+BGM_LANG=fr bash Pi5_Handheld_system/background-music/install.sh # menu always in French
 ```
+
+The menu follows the language chosen in EmulationStation (**UI settings > Language**, see [language](../language/README.md)); without it, the menu is in English. `BGM_LANG=fr` or `en` forces one, for an EmulationStation without the language choice.
 
 Then copy MP3 files into `~/RetroPie/retropiemenu/imp/music/bgm/A-SIDE/` and start EmulationStation. To take it out: `bash install.sh remove` (the MP3 files stay).
 

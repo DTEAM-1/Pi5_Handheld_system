@@ -89,6 +89,8 @@ if [ "${1:-}" = remove ]; then
     sudo "$RPS/retropie_packages.sh" emulationstation || die "RetroPie-Setup could not reinstall EmulationStation"
   fi
   es_patched "$ESD" && die "EmulationStation still has the patch, see the messages above"
+  if [ -f "$ESCFG/.language-patch" ] && ! grep -qa es-language-patch-1 "$ESD/emulationstation"; then
+    warn "the interface language went with it: bash $SRC/../language/install.sh puts it back"; fi
 
   say "Theme"
   if [ "$(theme_get)" = "$THEME_NAME" ]; then
@@ -148,6 +150,14 @@ sudo git -C "$BUILD" apply --check "$PATCH" 2>/dev/null \
   || die "the patch does not fit this EmulationStation version ($(git -C "$BUILD" log -1 --format=%h 2>/dev/null)), nothing was changed"
 sudo git -C "$BUILD" apply "$PATCH" || die "git apply failed, nothing was changed"
 ok "patch applied"
+# keeps the interface language (../language) when it is installed
+LANG_PATCH="$SRC/../language/es-language.patch"
+if [ -f "$ESCFG/.language-patch" ]; then
+  [ -f "$LANG_PATCH" ] || die "the language patch is installed but $LANG_PATCH is missing: clone the whole repository"
+  sudo git -C "$BUILD" apply --check "$LANG_PATCH" 2>/dev/null || die "es-language.patch does not fit this EmulationStation version, nothing was changed"
+  sudo git -C "$BUILD" apply "$LANG_PATCH" || die "git apply es-language.patch failed, nothing was changed"
+  ok "language patch kept (../language)"
+fi
 sudo "$RPS/retropie_packages.sh" emulationstation build > /tmp/carousel-videos-build.log 2>&1
 es_patched "$BUILD" || die "the build failed, nothing was changed. Log: /tmp/carousel-videos-build.log"
 ok "built"

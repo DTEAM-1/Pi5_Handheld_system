@@ -58,9 +58,10 @@ Run `./install.sh next` again after each step. `./install.sh` alone shows where 
 | 60 | Wireless display | minutes |
 | 70 | Background music in EmulationStation | minutes |
 | 80 | Game videos in the system carousel (rebuilds EmulationStation) | about 15 minutes |
+| 85 | EmulationStation in French (rebuilds EmulationStation, keeps the videos) | about 15 minutes |
 | 90 | Checks everything, changes nothing | seconds |
 
-Every step can be run again: `./install.sh 40` retries only what is missing. Quit EmulationStation before steps 50, 70 and 80.
+Every step can be run again: `./install.sh 40` retries only what is missing. Quit EmulationStation before steps 50, 70, 80 and 85.
 
 ### 4. Finish by hand
 
@@ -117,7 +118,7 @@ Music in the system carousel and the RetroPie menu only. Opening a game list fad
 Step 70 installs it. It also works on its own, on another RetroPie system on Debian Trixie, Pi 5, Pi 4 (64-bit) or x86-64 (EmulationStation closed):
 
 ```bash
-bash Pi5_Handheld_system/background-music/install.sh     # BGM_LANG=en for an English menu
+bash Pi5_Handheld_system/background-music/install.sh     # menu in the language of EmulationStation
 ```
 
 Then copy MP3 files into `/home/pi/RetroPie/retropiemenu/imp/music/bgm/A-SIDE/`. Details: [background-music/README.md](background-music/README.md).
@@ -134,6 +135,19 @@ bash Pi5_Handheld_system/carousel-videos/install.sh remove     # back to the ori
 ```
 
 After a RetroPie update of EmulationStation, the theme still works without the videos: run step 80 again. Settings (opacity, timing, how much the ratings count) and how it works: [carousel-videos/README.md](carousel-videos/README.md).
+
+## EmulationStation in French
+
+The stock EmulationStation only speaks English. Step 85 adds a **LANGUAGE** choice at the top of **Main menu > UI settings** and a complete French translation: menus, messages, help bar, game list labels and the RetroPie menu entries, Wireless display and Background Music included. Their blue menus follow the same choice. Game names are never translated, and in English the screens stay identical to the stock EmulationStation.
+
+The language file format comes from [ES-X by Renetrox](https://github.com/Renetrox/EmulationStation-X), whose other languages can be dropped in the same folder. It also works on its own, on another RetroPie console on Trixie (EmulationStation closed):
+
+```bash
+bash Pi5_Handheld_system/language/install.sh            # about 15 minutes on a Pi 5, then French
+bash Pi5_Handheld_system/language/install.sh remove     # back to the English-only EmulationStation
+```
+
+It keeps the carousel videos, and step 80 keeps the language. After a RetroPie update of EmulationStation, everything is in English again: run step 85 again. Details, and how to edit or add a translation: [language/README.md](language/README.md).
 
 ## Keep this repository up to date
 
@@ -155,6 +169,7 @@ It keeps only what RetroPie and GitHub cannot give back, and removes passwords a
 | [`wireless-display/`](wireless-display) | Wireless display for any RetroPie on Trixie: installer, menu, guide for each type of TV |
 | [`background-music/`](background-music) | Background music in EmulationStation: installer, player, joypad buttons, menu |
 | [`carousel-videos/`](carousel-videos) | Game videos in the system carousel: EmulationStation patch, installer with a way back |
+| [`language/`](language) | EmulationStation in French: language patch, `fr.ini`, installer with a way back |
 | [`scriptmodules/`](scriptmodules) | RetroPie modules that RetroPie-Setup does not include |
 | [`tools/`](tools) | `mamehotkeys.sh`: RetroArch-style hotkeys for standalone MAME |
 | [`settings/`](settings) | My settings, written by `backup.py` |
@@ -193,6 +208,6 @@ Keep a separate copy of these, for example an image of the microSD card or a USB
 
 ## Credits
 
-[RetroPie](https://github.com/RetroPie/RetroPie-Setup) and its [EmulationStation](https://github.com/RetroPie/EmulationStation), [RetroPie-Extra](https://github.com/Exarkuniv/RetroPie-Extra), [Borked3DS-rpi](https://github.com/DTEAM-1/Borked3DS-rpi), [Color TV-Game Simulator](https://github.com/d-cglt/color-tv-game-simulator), [Sunshine](https://github.com/LizardByte/Sunshine), [Moonlight](https://moonlight-stream.org) and [IMP](https://github.com/RapidEdwin08/imp) by RapidEdwin08 (the background music is a light, fixed version of it). The Teensy sketch started from Porta Pi Ultra Controls. The cut button boards were inspired by the [Portaberry Pi Ultra build log](https://imgur.com/a/portaberry-pi-ultra-build-log-rev-2-control-date-1-13-2017-0SBGt).
+[RetroPie](https://github.com/RetroPie/RetroPie-Setup) and its [EmulationStation](https://github.com/RetroPie/EmulationStation), [RetroPie-Extra](https://github.com/Exarkuniv/RetroPie-Extra), [Borked3DS-rpi](https://github.com/DTEAM-1/Borked3DS-rpi), [Color TV-Game Simulator](https://github.com/d-cglt/color-tv-game-simulator), [Sunshine](https://github.com/LizardByte/Sunshine), [Moonlight](https://moonlight-stream.org) and [IMP](https://github.com/RapidEdwin08/imp) by RapidEdwin08 (the background music is a light, fixed version of it) and [ES-X](https://github.com/Renetrox/EmulationStation-X) by Renetrox (format of the language files). The Teensy sketch started from Porta Pi Ultra Controls. The cut button boards were inspired by the [Portaberry Pi Ultra build log](https://imgur.com/a/portaberry-pi-ultra-build-log-rev-2-control-date-1-13-2017-0SBGt).
 
 Third-party scripts keep their own licences. This repository contains no game, BIOS, firmware or console key, and no link to any.
