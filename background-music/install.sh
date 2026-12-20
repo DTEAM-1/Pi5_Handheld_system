@@ -13,10 +13,11 @@
 # Folder and menu layout follow IMP (github.com/RapidEdwin08/imp), whose icons
 # it uses; IMP itself is not needed. If IMP is installed, its player is turned off.
 #
-# Needs: RetroPie on Raspberry Pi OS / Debian Trixie. Made on a Pi 5.
+# Needs: RetroPie on Debian Trixie (Raspberry Pi OS 64-bit on Pi 5 or Pi 4, or x86-64).
 # Run it as the RetroPie user (pi), from SSH, without sudo, EmulationStation closed.
 # Menu in English:  BGM_LANG=en bash install.sh     (default: fr)
 # Sound card:       BGM_CARD=2 bash install.sh      (default: found by itself)
+# Sound output:     BGM_DEVICE=<n>, BGM_AUDIO=alsa|system  (see bgm-asound.sh)
 # =============================================================================
 set -uo pipefail
 SRC="$(cd "$(dirname "$0")" && pwd)"
@@ -92,23 +93,12 @@ ok "mpg123 $(mpg123 --version 2>/dev/null | awk '{print $2}')"
 
 # -------------------------------------------------------------------- sound
 say "Sound"
-N="${BGM_CARD:-}"
-if [ -z "$N" ]; then
-  for f in "$HOME/.asoundrc.alsa-direct" "$HOME/.asoundrc"; do
-    N=$(sed -nE 's/.*"(plug)?hw:([0-9]+).*/\2/p; s/^[[:space:]]*(defaults\.(pcm|ctl)\.)?card[[:space:]]+([0-9]+).*/\3/p' "$f" 2>/dev/null | head -1)
-    [ -n "$N" ] && break
-  done
-fi
-if [ -z "$N" ]; then
-  for f in /proc/asound/card*/usbid; do [ -r "$f" ] && { f="${f%/usbid}"; N="${f##*card}"; break; }; done
-fi
-[[ "$N" =~ ^[0-9]+$ ]] || die "no sound card found: give it with BGM_CARD=<number> (aplay -l)"
-ok "sound card $N: $(cat /proc/asound/card$N/id 2>/dev/null)"
+[ -x "$B/bgm-ctl.sh" ] && "$B/bgm-ctl.sh" stop >/dev/null 2>&1   # an earlier version may still be playing
+pkill -f 'mpg123 (-o alsa )?-R -a bgm' 2>/dev/null
 mkdir -p "$B" 2>/dev/null || { sudo mkdir -p "$B" && sudo chown "$(id -u):$(id -g)" "$IMP" "$B"; } || die "cannot create $B"
 for f in bgm-ctl.sh bgm-player.sh bgm-asound.sh; do install -m 755 "$SRC/$f" "$B/$f"; done
 for f in bgm-boutons.py gamelist-bgm.py; do install -m 755 "$SRC/$f" "$B/$f"; done
-bash "$B/bgm-asound.sh" "$N" || die "could not write the ALSA files"
-ok "shared output (dmix) and BGM volume ready"
+bash "$B/bgm-asound.sh" ${BGM_CARD:+"$BGM_CARD"} || die "could not set up the sound (aplay -l, then BGM_CARD=<n>)"
 
 # ----------------------------------------------------------------- settings
 [ -f "$B/volume" ] || echo 50 > "$B/volume"
@@ -222,6 +212,8 @@ done
 
 # ------------------------------------------------------------------- buttons
 say "Joypad buttons"
+if ! ls /dev/input/js* >/dev/null 2>&1 && sudo modprobe joydev 2>/dev/null; then
+  echo joydev | sudo tee /etc/modules-load.d/joydev.conf >/dev/null; ok "joydev module loaded (also at boot)"; fi
 touch "$ALL/autostart.sh"; sed -i '/bgm-boutons\.py/d' "$ALL/autostart.sh"
 if grep -q '^emulationstation' "$ALL/autostart.sh"; then sed -i "/^emulationstation/i $(autostart_line)" "$ALL/autostart.sh"
 else { autostart_line; cat "$ALL/autostart.sh"; } > /tmp/bgm.$$ && cat /tmp/bgm.$$ > "$ALL/autostart.sh"; rm -f /tmp/bgm.$$; fi

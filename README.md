@@ -110,9 +110,11 @@ Full guide, with each type of TV, Moonlight settings and troubleshooting: [wirel
 
 <img src="background-music/imp.png" width="120" align="right" alt="MP3 icon">
 
+A light, fixed version of [IMP – Integrated Media Player](https://github.com/RapidEdwin08/imp) by RapidEdwin08: same folders, menu and icons, background music only, fixed for Debian Trixie.
+
 Music in the system carousel and the RetroPie menu only. Opening a game list fades it out and pauses it; coming back fades it in where it stopped. One folder of MP3 files, shuffled, in a loop. On the joypad: **L2** previous track, **R2** next track, **L3** music on/off, **R3** pause/resume. The RetroPie menu has a **Background Music** entry for the same, plus volume and fade length. With Wireless display, the music plays in Moonlight too.
 
-Step 70 installs it. It also works on its own, on another RetroPie console on Trixie (EmulationStation closed):
+Step 70 installs it. It also works on its own, on another RetroPie system on Debian Trixie, Pi 5, Pi 4 (64-bit) or x86-64 (EmulationStation closed):
 
 ```bash
 bash Pi5_Handheld_system/background-music/install.sh     # BGM_LANG=en for an English menu
@@ -191,6 +193,6 @@ Keep a separate copy of these, for example an image of the microSD card or a USB
 
 ## Credits
 
-[RetroPie](https://github.com/RetroPie/RetroPie-Setup) and its [EmulationStation](https://github.com/RetroPie/EmulationStation), [RetroPie-Extra](https://github.com/Exarkuniv/RetroPie-Extra), [Borked3DS-rpi](https://github.com/DTEAM-1/Borked3DS-rpi), [Color TV-Game Simulator](https://github.com/d-cglt/color-tv-game-simulator), [Sunshine](https://github.com/LizardByte/Sunshine), [Moonlight](https://moonlight-stream.org) and [IMP](https://github.com/RapidEdwin08/imp) (menu layout and icons of the background music). The Teensy sketch started from Porta Pi Ultra Controls. The cut button boards were inspired by the [Portaberry Pi Ultra build log](https://imgur.com/a/portaberry-pi-ultra-build-log-rev-2-control-date-1-13-2017-0SBGt).
+[RetroPie](https://github.com/RetroPie/RetroPie-Setup) and its [EmulationStation](https://github.com/RetroPie/EmulationStation), [RetroPie-Extra](https://github.com/Exarkuniv/RetroPie-Extra), [Borked3DS-rpi](https://github.com/DTEAM-1/Borked3DS-rpi), [Color TV-Game Simulator](https://github.com/d-cglt/color-tv-game-simulator), [Sunshine](https://github.com/LizardByte/Sunshine), [Moonlight](https://moonlight-stream.org) and [IMP](https://github.com/RapidEdwin08/imp) by RapidEdwin08 (the background music is a light, fixed version of it). The Teensy sketch started from Porta Pi Ultra Controls. The cut button boards were inspired by the [Portaberry Pi Ultra build log](https://imgur.com/a/portaberry-pi-ultra-build-log-rev-2-control-date-1-13-2017-0SBGt).
 
 Third-party scripts keep their own licences. This repository contains no game, BIOS, firmware or console key, and no link to any.

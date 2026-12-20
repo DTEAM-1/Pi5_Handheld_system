@@ -18,7 +18,7 @@ SRC="$(cd "$(dirname "$0")" && pwd)"
 ALL=/opt/retropie/configs/all
 ESD="$ALL/emulationstation"
 LAUNCH="$ALL/retropiemenu.sh"
-STOCK="sudo $HOME/RetroPie-Setup/retropie_packages.sh retropiemenu launch %ROM%"
+STOCK="sudo $HOME/RetroPie-Setup/retropie_packages.sh retropiemenu launch %ROM% &lt;/dev/tty &gt;/dev/tty"
 
 ok()   { printf '   OK    %s\n' "$*"; }
 warn() { printf '   WARN  %s\n' "$*"; }
@@ -26,11 +26,30 @@ warn() { printf '   WARN  %s\n' "$*"; }
 # es_systems.cfg read by EmulationStation: the user copy when there is one
 es_systems() { [ -f "$ESD/es_systems.cfg" ] && echo "$ESD/es_systems.cfg" || echo /etc/emulationstation/es_systems.cfg; }
 
+# es_restore: the "retropie" system as it was before es_command first changed it
+es_restore() {
+  local f; f=$(es_systems)
+  [ -f "$f.before-retropiemenu" ] || return 1
+  sudo python3 - "$f" <<'PY2' || return 1
+import re, sys
+path = sys.argv[1]
+def block(text):
+    for m in re.finditer(r'<system>.*?</system>', text, flags=re.S):
+        if re.search(r'<name>\s*retropie\s*</name>', m.group(0)):
+            return m
+old = block(open(path + '.before-retropiemenu', encoding='utf-8').read())
+text = open(path, encoding='utf-8').read(); cur = block(text)
+if not old or not cur:
+    sys.exit(1)
+open(path, 'w', encoding='utf-8').write(text[:cur.start()] + old.group(0) + text[cur.end():])
+PY2
+  sudo rm -f "$f.before-retropiemenu"
+}
+
 # es_command <command> [nomusic]: command of the "retropie" system (and its extensions)
 es_command() {
   local f; f=$(es_systems)
   [ -f "$f" ] || { warn "no $f"; return 1; }
-  [ -f "$f.before-retropiemenu" ] || sudo cp -p "$f" "$f.before-retropiemenu"
   sudo python3 - "$f" "$1" "${2:-}" <<'PY'
 import re, sys
 path, cmd, nomusic = sys.argv[1:4]
@@ -55,7 +74,10 @@ def fix(m):
 new = re.sub(r'<system>.*?</system>', fix, text, flags=re.S)
 if not found:
     sys.exit('no <system> named retropie in ' + path)
-if new != text:
+if new != text:                        # backup once, and only when something changes
+    import os, shutil
+    if not os.path.exists(path + '.before-retropiemenu'):
+        shutil.copy2(path, path + '.before-retropiemenu')
     open(path, 'w', encoding='utf-8').write(new)
 PY
 }
@@ -84,10 +106,12 @@ case "${1:-}" in
     if [ -d /opt/retropie/supplementary/wireless-display ] || [ -d /opt/retropie/configs/imp/bgm ]; then
       ok "RetroPie menu launcher kept: still used"; exit 0; fi
     is_imp && exit 0                    # IMP's launcher, only patched: nothing to undo
+    es_restore && ok "RetroPie menu entry of es_systems.cfg put back as it was"
     for b in "$LAUNCH.before-handheld" "$LAUNCH.before-background-music"; do
       [ -f "$b" ] && { mv -f "$b" "$LAUNCH"; ok "previous $LAUNCH put back"; exit 0; }
     done
-    rm -f "$LAUNCH"; es_command "$STOCK" && ok "RetroPie menu launches the stock way again";;
+    rm -f "$LAUNCH"
+    grep -qs "retropiemenu.sh %ROM%" "$(es_systems)" && es_command "$STOCK" && ok "RetroPie menu launches the stock way again";;
   *) sed -n '4,6p' "$0"; exit 1;;
 esac
 exit 0

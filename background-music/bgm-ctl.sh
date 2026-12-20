@@ -5,7 +5,7 @@
 B=/opt/retropie/configs/imp/bgm
 CTRL=BGM
 # card that holds the BGM volume (written in ~/.asoundrc by bgm-asound.sh)
-CARD=$(awk '/^pcm\.bgmvol/{f=1} f && $1=="card"{print $2; exit}' ~/.asoundrc 2>/dev/null); CARD=${CARD:-2}
+CARD=$(cat ~/.asoundrc ~/.asoundrc.alsa-direct 2>/dev/null | awk '/^pcm\.bgmvol/{f=1} f && $1=="card"{print $2; exit}'); CARD=${CARD:-0}
 S=/dev/shm
 TOK=$S/bgm.token; ETAT=$S/bgm.etat; VUE=$S/bgm.vue; P=$S/bgm.p
 FIFO=$S/bgm.fifo; PID=$S/bgm.pid; MAN=$S/bgm.manuel; JEU=$S/bgm.jeu; CMD=$S/bgm.cmd
@@ -35,7 +35,7 @@ etat_p()  { cat "$P" 2>/dev/null; }
 en_pause(){ [ "$(etat_p)" = 2 ] && { echo 1 > "$P"; cmd PAUSE; }; }
 reprise() { [ "$(etat_p)" = 1 ] && { echo 2 > "$P"; cmd PAUSE; }; }
 arret()   { echo stop > "$ETAT"; cmd QUIT; sleep 0.3
-            kill "$(cat "$PID" 2>/dev/null)" 2>/dev/null; pkill -f '^mpg123 -R -a bgm'
+            kill "$(cat "$PID" 2>/dev/null)" 2>/dev/null; pkill -f 'mpg123 -o alsa -R -a bgm'
             rm -f "$FIFO" "$P" "$PID" "$CMD"; }
 echo "$(date +%T) $*" >> $S/bgm.log
 case "$1" in

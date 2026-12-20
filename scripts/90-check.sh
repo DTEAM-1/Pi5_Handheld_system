@@ -30,7 +30,7 @@ say "Background music"
 B=/opt/retropie/configs/imp/bgm
 t "mpg123" 'command -v mpg123' "step 70"
 t "player and controls" '[ -x $B/bgm-ctl.sh ] && [ -x $B/bgm-player.sh ]' "step 70"
-t "shared sound output (dmix) and BGM volume" 'grep -q "type dmix" $HOME_PI/.asoundrc.alsa-direct && grep -q "^pcm.bgm" $HOME_PI/.asoundrc.alsa-direct' "step 70"
+t "BGM sound device and volume" 'grep -qs "^pcm.bgm" $HOME_PI/.asoundrc.alsa-direct $HOME_PI/.asoundrc' "step 70"
 t "EmulationStation event scripts" '[ -x /opt/retropie/configs/all/emulationstation/scripts/system-select/bgm.sh ]' "step 70"
 t "RetroPie menu launcher" 'grep -q "retropiemenu.sh %ROM%" /opt/retropie/configs/all/emulationstation/es_systems.cfg /etc/emulationstation/es_systems.cfg' "step 70"
 t "joypad buttons (bgm-boutons.py)" 'pgrep -f bgm-boutons.py' "starts with EmulationStation"
