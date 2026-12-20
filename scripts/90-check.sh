@@ -36,3 +36,7 @@ t "RetroPie menu launcher" 'grep -q "retropiemenu.sh %ROM%" /opt/retropie/config
 t "joypad buttons (bgm-boutons.py)" 'pgrep -f bgm-boutons.py' "starts with EmulationStation"
 t "MP3 files in Side-A" 'ls $HOME_PI/RetroPie/retropiemenu/imp/music/bgm/A-SIDE/*.[mM][pP]3' "copy them there"
 t "music on" '[ ! -f $B/off ]' "L3, or the menu entry Musique on/off"
+say "Game videos in the carousel"
+t "EmulationStation with the videoplaylist patch" 'grep -q videoplaylist /opt/retropie/supplementary/emulationstation/emulationstation' "step 80 (again after a RetroPie update of EmulationStation)"
+t "copy of the original EmulationStation" '[ -d /opt/retropie/supplementary/emulationstation.before-video ] || [ -d /opt/retropie/supplementary/emulationstation.bak-avant-video ]' "step 80"
+t "theme cygnus-bleu-flammes-video" 'grep -q videoplaylist $HOME_PI/.emulationstation/themes/cygnus-bleu-flammes-video/common.xml' "step 80"

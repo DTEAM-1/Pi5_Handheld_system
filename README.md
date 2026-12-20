@@ -11,7 +11,7 @@ A home-made handheld built around a Raspberry Pi 5, in a case made of coffee sti
 | Board | Raspberry Pi 5, 8 GB |
 | System | Raspberry Pi OS Lite 64-bit, Trixie (Debian 13) |
 | Graphics | Mesa from `trixie-backports`, Vulkan (V3DV) |
-| Front end | RetroPie, EmulationStation, [cygnus-blue-flames](https://github.com/DTEAM-1/cygnus-blue-flames) theme |
+| Front end | RetroPie, EmulationStation, [cygnus-blue-flames](https://github.com/DTEAM-1/cygnus-blue-flames) theme, with live game videos in the system carousel |
 | Screen | Waveshare 800 × 480, HDMI, USB touch |
 | Controls | 16 buttons and 2 analog sticks on a Teensy LC |
 | Sound | USB adapter, volume wheel, headphone jack, TPA2016 amplifier, 2 speakers |
@@ -57,9 +57,10 @@ Run `./install.sh next` again after each step. `./install.sh` alone shows where 
 | 50 | My settings | minutes |
 | 60 | Wireless display | minutes |
 | 70 | Background music in EmulationStation | minutes |
+| 80 | Game videos in the system carousel (rebuilds EmulationStation) | about 15 minutes |
 | 90 | Checks everything, changes nothing | seconds |
 
-Every step can be run again: `./install.sh 40` retries only what is missing. Quit EmulationStation before step 50.
+Every step can be run again: `./install.sh 40` retries only what is missing. Quit EmulationStation before steps 50, 70 and 80.
 
 ### 4. Finish by hand
 
@@ -119,6 +120,19 @@ bash Pi5_Handheld_system/background-music/install.sh     # BGM_LANG=en for an En
 
 Then copy MP3 files into `/home/pi/RetroPie/retropiemenu/imp/music/bgm/A-SIDE/`. Details: [background-music/README.md](background-music/README.md).
 
+## Game videos in the system carousel
+
+In the system carousel, the videos of the system's own games play one after another, full screen and semi-transparent over the blue flames, behind the mascot, the console picture and the logo. Silent, 6 seconds each with a 2-second crossfade, and the **best rated games come back more often**. The Favorites, Last Played and All Games collections play their own games. Nothing is prepared in advance: the videos are read live from the game lists.
+
+The stock EmulationStation cannot do this, so step 80 rebuilds it with a patch and makes a copy of the theme, **cygnus-bleu-flammes-video**. The original EmulationStation is kept, and one command puts it back. It also works on its own, on another RetroPie console on Trixie (EmulationStation closed):
+
+```bash
+bash Pi5_Handheld_system/carousel-videos/install.sh            # about 15 minutes on a Pi 5
+bash Pi5_Handheld_system/carousel-videos/install.sh remove     # back to the original EmulationStation and theme
+```
+
+After a RetroPie update of EmulationStation, the theme still works without the videos: run step 80 again. Settings (opacity, timing, how much the ratings count) and how it works: [carousel-videos/README.md](carousel-videos/README.md).
+
 ## Keep this repository up to date
 
 `settings/` is filled by a script that runs **on the console**. Until it has run once, steps 40 and 50 have nothing of mine to restore. Run it again after any change worth keeping:
@@ -138,6 +152,7 @@ It keeps only what RetroPie and GitHub cannot give back, and removes passwords a
 | [`system/`](system) | Fan and amplifier services, Wi-Fi setting, RetroPie menu launcher (Wireless display without `sudo`) |
 | [`wireless-display/`](wireless-display) | Wireless display for any RetroPie on Trixie: installer, menu, guide for each type of TV |
 | [`background-music/`](background-music) | Background music in EmulationStation: installer, player, joypad buttons, menu |
+| [`carousel-videos/`](carousel-videos) | Game videos in the system carousel: EmulationStation patch, installer with a way back |
 | [`scriptmodules/`](scriptmodules) | RetroPie modules that RetroPie-Setup does not include |
 | [`tools/`](tools) | `mamehotkeys.sh`: RetroArch-style hotkeys for standalone MAME |
 | [`settings/`](settings) | My settings, written by `backup.py` |
@@ -176,6 +191,6 @@ Keep a separate copy of these, for example an image of the microSD card or a USB
 
 ## Credits
 
-[RetroPie](https://github.com/RetroPie/RetroPie-Setup), [RetroPie-Extra](https://github.com/Exarkuniv/RetroPie-Extra), [Borked3DS-rpi](https://github.com/DTEAM-1/Borked3DS-rpi), [Color TV-Game Simulator](https://github.com/d-cglt/color-tv-game-simulator), [Sunshine](https://github.com/LizardByte/Sunshine), [Moonlight](https://moonlight-stream.org) and [IMP](https://github.com/RapidEdwin08/imp) (menu layout and icons of the background music). The Teensy sketch started from Porta Pi Ultra Controls. The cut button boards were inspired by the [Portaberry Pi Ultra build log](https://imgur.com/a/portaberry-pi-ultra-build-log-rev-2-control-date-1-13-2017-0SBGt).
+[RetroPie](https://github.com/RetroPie/RetroPie-Setup) and its [EmulationStation](https://github.com/RetroPie/EmulationStation), [RetroPie-Extra](https://github.com/Exarkuniv/RetroPie-Extra), [Borked3DS-rpi](https://github.com/DTEAM-1/Borked3DS-rpi), [Color TV-Game Simulator](https://github.com/d-cglt/color-tv-game-simulator), [Sunshine](https://github.com/LizardByte/Sunshine), [Moonlight](https://moonlight-stream.org) and [IMP](https://github.com/RapidEdwin08/imp) (menu layout and icons of the background music). The Teensy sketch started from Porta Pi Ultra Controls. The cut button boards were inspired by the [Portaberry Pi Ultra build log](https://imgur.com/a/portaberry-pi-ultra-build-log-rev-2-control-date-1-13-2017-0SBGt).
 
 Third-party scripts keep their own licences. This repository contains no game, BIOS, firmware or console key, and no link to any.
