@@ -57,6 +57,7 @@ Run `./install.sh next` again after each step. `./install.sh` alone shows where 
 | 50 | My settings | minutes |
 | 60 | Wireless display | minutes |
 | 70 | Background music in EmulationStation | minutes |
+| 75 | Bluetooth headphones | minutes |
 | 80 | Game videos in the system carousel (rebuilds EmulationStation) | about 15 minutes |
 | 85 | EmulationStation in French (rebuilds EmulationStation, keeps the videos) | about 15 minutes |
 | 90 | Checks everything, changes nothing | seconds |
@@ -123,6 +124,20 @@ bash Pi5_Handheld_system/background-music/install.sh     # menu in the language 
 
 Then copy MP3 files into `/home/pi/RetroPie/retropiemenu/imp/music/bgm/A-SIDE/`. Details: [background-music/README.md](background-music/README.md).
 
+## Bluetooth headphones
+
+<img src="bluetooth-headphones/bluetooth-headphones.png" width="120" align="right" alt="Headphones icon">
+
+The RetroPie menu entry **Bluetooth headphones** sends all the sound of the console, games, videos and background music, to Bluetooth headphones. It searches, shows the headphones it finds, connects, sets the volume and unpairs. A Bluetooth joypad can stay connected. The console always goes back to its own speakers when EmulationStation is quit and at every start, and nothing runs while the headphones are off.
+
+Step 75 installs it. It also works on its own, on another RetroPie console on Trixie:
+
+```bash
+bash Pi5_Handheld_system/bluetooth-headphones/install.sh            # remove: takes it out again
+```
+
+Bluetooth adds a delay to the sound: see [bluetooth-headphones/README.md](bluetooth-headphones/README.md).
+
 ## Game videos in the system carousel
 
 In the system carousel, the videos of the system's own games play one after another, full screen and semi-transparent over the blue flames, behind the mascot, the console picture and the logo. Silent, 6 seconds each with a 2-second crossfade, and the **best rated games come back more often**. The Favorites, Last Played and All Games collections play their own games. Nothing is prepared in advance: the videos are read live from the game lists.
@@ -138,7 +153,7 @@ After a RetroPie update of EmulationStation, the theme still works without the v
 
 ## EmulationStation in French
 
-The stock EmulationStation only speaks English. Step 85 adds a **LANGUAGE** choice at the top of **Main menu > UI settings** and a complete French translation: menus, messages, help bar, game list labels and the RetroPie menu entries, Wireless display and Background Music included. Their blue menus follow the same choice. Game names are never translated, and in English the screens stay identical to the stock EmulationStation.
+The stock EmulationStation only speaks English. Step 85 adds a **LANGUAGE** choice at the top of **Main menu > UI settings** and a complete French translation: menus, messages, help bar, game list labels and the RetroPie menu entries, Wireless display, Bluetooth headphones and Background Music included. Their blue menus follow the same choice. Game names are never translated, and in English the screens stay identical to the stock EmulationStation.
 
 The language file format comes from [ES-X by Renetrox](https://github.com/Renetrox/EmulationStation-X), whose other languages can be dropped in the same folder. It also works on its own, on another RetroPie console on Trixie (EmulationStation closed):
 
@@ -167,6 +182,7 @@ It keeps only what RetroPie and GitHub cannot give back, and removes passwords a
 | [`firmware/`](firmware) | Teensy LC sketch |
 | [`system/`](system) | Fan and amplifier services, Wi-Fi setting, RetroPie menu launcher (Wireless display without `sudo`) |
 | [`wireless-display/`](wireless-display) | Wireless display for any RetroPie on Trixie: installer, menu, guide for each type of TV |
+| [`bluetooth-headphones/`](bluetooth-headphones) | Bluetooth headphones from the RetroPie menu: installer, menu |
 | [`background-music/`](background-music) | Background music in EmulationStation: installer, player, joypad buttons, menu |
 | [`carousel-videos/`](carousel-videos) | Game videos in the system carousel: EmulationStation patch, installer with a way back |
 | [`language/`](language) | EmulationStation in French: language patch, `fr.ini`, installer with a way back |

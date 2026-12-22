@@ -1,5 +1,5 @@
 #!/bin/bash
-# RetroPie menu launcher, shared by wireless-display and background-music.
+# RetroPie menu launcher, shared by wireless-display, bluetooth-headphones and background-music.
 #
 #   bash retropiemenu-setup.sh          install it and point es_systems.cfg to it
 #   bash retropiemenu-setup.sh --bgm    same, and drop the music extensions of IMP (background-music)
@@ -103,7 +103,7 @@ case "${1:-}" in
     if es_command "bash $LAUNCH %ROM%" ${1:+nomusic}; then ok "RetroPie menu launcher: $LAUNCH ($(es_systems))"
     else warn "es_systems.cfg not changed: $(es_systems)"; exit 1; fi;;
   remove)
-    if [ -d /opt/retropie/supplementary/wireless-display ] || [ -d /opt/retropie/configs/imp/bgm ]; then
+    if [ -d /opt/retropie/supplementary/wireless-display ] || [ -d /opt/retropie/supplementary/bluetooth-headphones ] || [ -d /opt/retropie/configs/imp/bgm ]; then
       ok "RetroPie menu launcher kept: still used"; exit 0; fi
     is_imp && exit 0                    # IMP's launcher, only patched: nothing to undo
     es_restore && ok "RetroPie menu entry of es_systems.cfg put back as it was"
