@@ -4,8 +4,8 @@ The stock EmulationStation of RetroPie only speaks English. This adds a **LANGUA
 
 - every menu, message and the help bar at the bottom of the screen;
 - the game list labels (rating, release date, players...);
-- the RetroPie menu entries: Audio, Bluetooth, RetroPie Setup... and the entries of this repository, **Wireless display** (Écran sans fil) and **Background Music** (Musique de fond);
-- the blue menus of Wireless display and the boxes of Background Music, which follow the language chosen in EmulationStation.
+- the RetroPie menu entries: Audio, Bluetooth, RetroPie Setup... and the entries of this repository, **Wireless display** (Écran sans fil), **Bluetooth headphones** (Écouteurs Bluetooth) and **Background Music** (Musique de fond);
+- the blue menus of Wireless display and Bluetooth headphones, and the boxes of Background Music, which follow the language chosen in EmulationStation.
 
 Game names, system names and your game lists are never translated or changed.
 

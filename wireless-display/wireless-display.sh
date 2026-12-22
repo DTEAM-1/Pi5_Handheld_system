@@ -67,6 +67,7 @@ es_restart() {                               # needed when the picture changes c
 
 # ---------------------------------------------------------------- modes
 set_mode() {                                 # off | on | tv
+  [ -e "/dev/shm/bluetooth-headphones.$(id -u)" ] && bash /opt/retropie/supplementary/bluetooth-headphones/bluetooth-headphones.sh off >/dev/null 2>&1  # bluetooth-headphones
   local new=$1 old; old=$(mode)
   echo "--- $(date '+%F %T') $old -> $new" >>"$LOG"
   sun_stop

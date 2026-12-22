@@ -10,7 +10,7 @@
 f="$1"
 menu="$HOME/RetroPie/retropiemenu"
 joy=/opt/retropie/admin/joy2key/joy2key
-DIRECT="wireless-display.sh"
+DIRECT="wireless-display.sh bluetooth-headphones.sh"
 
 direct() {
   sudo "$joy" stop >/dev/null 2>&1
