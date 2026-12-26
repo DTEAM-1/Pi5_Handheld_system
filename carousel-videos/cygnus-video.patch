@@ -20,22 +20,25 @@ index a828a46..f21281b 100644
      ${CMAKE_CURRENT_SOURCE_DIR}/src/guis/GuiFastSelect.cpp
 diff --git a/es-app/src/components/SystemVideoPlaylistComponent.cpp b/es-app/src/components/SystemVideoPlaylistComponent.cpp
 new file mode 100644
-index 0000000..aebb157
+index 0000000..3867ac4
 --- /dev/null
 +++ b/es-app/src/components/SystemVideoPlaylistComponent.cpp
-@@ -0,0 +1,354 @@
+@@ -0,0 +1,532 @@
 +#include "components/SystemVideoPlaylistComponent.h"
 +
 +#include "components/VideoVlcComponent.h"
 +#include "renderers/Renderer.h"
++#include "resources/Font.h"
 +#include "utils/StringUtil.h"
 +#include "FileData.h"
 +#include "Log.h"
++#include "Settings.h"
 +#include "SystemData.h"
 +#include "ThemeData.h"
 +#include <algorithm>
 +#include <chrono>
 +#include <cmath>
++#include <functional>
 +#include <map>
 +
 +// cygnus-video: live background playlist for the system view (see the header).
@@ -48,6 +51,7 @@ index 0000000..aebb157
 +	const int PRELOAD_MS      = 1200;  // the next video is opened this long before the crossfade
 +	const int LOAD_TIMEOUT_MS = 5000;  // give up on a video that does not show a frame in time
 +	const int MAX_ATTEMPTS    = 8;     // failed loads in a row before pausing the playlist
++	const float NAME_LINE_SPACING = 1.2f;
 +}
 +
 +SystemVideoPlaylistComponent::SystemVideoPlaylistComponent(Window* window, SystemData* system) :
@@ -67,6 +71,12 @@ index 0000000..aebb157
 +	mRatingBoost(2.0f),
 +	mUnrated(0.5f),
 +	mScanlines(0.12f),
++	mShowName(true),
++	mNamePos(0.02f, 0.017f),
++	mNameWidth(0.45f),
++	mNameLines(3),
++	mNameColor(0xFFFFFFFF),
++	mNameShadow(0.7f),
 +	mRandom((unsigned)std::chrono::steady_clock::now().time_since_epoch().count())
 +{
 +	for (int i = 0; i < 2; i++)
@@ -78,7 +88,9 @@ index 0000000..aebb157
 +		mPlayer[i]->topWindow(true);           // never start disabled, the playlist decides
 +		mPlayer[i]->setOpacity(0);
 +		mAlpha[i] = 0.0f;
++		mNameAlpha[i] = 0.0f;
 +	}
++	mNameFont = Font::get((int)(0.046f * Renderer::getScreenHeight()));
 +}
 +
 +SystemVideoPlaylistComponent::~SystemVideoPlaylistComponent()
@@ -103,6 +115,18 @@ index 0000000..aebb157
 +	if (elem->has("ratingBoost"))   mRatingBoost = std::max(0.0f, elem->get<float>("ratingBoost"));
 +	if (elem->has("unratedRating")) mUnrated     = Math::clamp(elem->get<float>("unratedRating"), 0.0f, 1.0f);
 +	if (elem->has("scanlines"))     mScanlines   = Math::clamp(elem->get<float>("scanlines"), 0.0f, 1.0f);
++	if (elem->has("showName"))      mShowName    = elem->get<bool>("showName");
++	if (elem->has("namePos"))       mNamePos     = elem->get<Vector2f>("namePos");
++	if (elem->has("nameWidth"))     mNameWidth   = Math::clamp(elem->get<float>("nameWidth"), 0.05f, 1.0f);
++	if (elem->has("nameLines"))     mNameLines   = std::max(1, (int)elem->get<float>("nameLines"));
++	if (elem->has("nameColor"))     mNameColor   = elem->get<unsigned int>("nameColor");
++	if (elem->has("nameShadow"))    mNameShadow  = Math::clamp(elem->get<float>("nameShadow"), 0.0f, 1.0f);
++	if (elem->has("nameFontPath") || elem->has("nameFontSize"))
++	{
++		const float size = elem->has("nameFontSize") ? elem->get<float>("nameFontSize") : 0.046f;
++		const std::string path = elem->has("nameFontPath") ? elem->get<std::string>("nameFontPath") : Font::getDefaultPath();
++		mNameFont = Font::get(std::max(6, (int)(size * Renderer::getScreenHeight())), path);
++	}
 +
 +	onSizeChanged();
 +}
@@ -118,12 +142,14 @@ index 0000000..aebb157
 +void SystemVideoPlaylistComponent::buildPool()
 +{
 +	mPoolPaths.clear();
++	mPoolNames.clear();
 +	mPoolCumul.clear();
 +	if (!mSystem || !mSystem->getRootFolder())
 +		return;
 +
 +	// one entry per video file, keeping the best rating if a video appears twice
 +	std::map<std::string, float> best;
++	std::map<std::string, std::string> names;
 +	const std::vector<FileData*> games = mSystem->getRootFolder()->getFilesRecursive(GAME, true);
 +	for (auto game : games)
 +	{
@@ -143,7 +169,10 @@ index 0000000..aebb157
 +
 +		auto it = best.find(video);
 +		if (it == best.end() || it->second < rating)
++		{
 +			best[video] = rating;
++			names[video] = game->getName();
++		}
 +	}
 +
 +	double total = 0.0;
@@ -152,6 +181,7 @@ index 0000000..aebb157
 +		// weight = base + boost * rating^2 : the best rated games come back more often
 +		total += mRatingBase + mRatingBoost * entry.second * entry.second;
 +		mPoolPaths.push_back(entry.first);
++		mPoolNames.push_back(names[entry.first]);
 +		mPoolCumul.push_back(total);
 +	}
 +}
@@ -191,6 +221,8 @@ index 0000000..aebb157
 +	const float neededSecs = (mClipMs + mFadeMs + PRELOAD_MS) / 1000.0f + 1.0f;
 +
 +	mPath[slot] = mPoolPaths[index];
++	mName[slot] = mPoolNames[index];
++	buildName(slot);
 +	LOG(LogDebug) << "videoplaylist: loading " << mPath[slot];
 +	mPlayer[slot]->setStartFraction(start(mRandom), neededSecs);
 +	mPlayer[slot]->setVideo(mPath[slot]);
@@ -204,6 +236,9 @@ index 0000000..aebb157
 +	mPlayer[slot]->onHide();          // stops VLC (released on the background cleanup thread)
 +	mPlayer[slot]->setVideo("");
 +	mPath[slot].clear();
++	mName[slot].clear();
++	mNameCache[slot].reset();
++	mNameAlpha[slot] = 0.0f;
 +	setSlotAlpha(slot, 0.0f);
 +}
 +
@@ -289,6 +324,7 @@ index 0000000..aebb157
 +	{
 +		const float t = std::min(1.0f, (float)mStateTime / FIRST_FADE_MS);
 +		setSlotAlpha(cur, mOpacity * t);
++		mNameAlpha[cur] = t;
 +		if (t >= 1.0f)
 +		{
 +			mState = PLAYING;
@@ -298,6 +334,7 @@ index 0000000..aebb157
 +	}
 +
 +	case PLAYING:
++		mNameAlpha[cur] = 1.0f;
 +		if (mPoolPaths.size() > 1 && mAttempts <= MAX_ATTEMPTS && mStateTime >= (int)mClipMs - PRELOAD_MS)
 +		{
 +			if (loadInto(next))
@@ -339,11 +376,15 @@ index 0000000..aebb157
 +		const float aA = (aB < 0.999f) ? (mOpacity * (1.0f - t)) / (1.0f - aB) : 0.0f;
 +		setSlotAlpha(cur, aA);
 +		setSlotAlpha(next, aB);
++		// the names cross over in the middle of the fade, never on top of each other
++		mNameAlpha[cur]  = Math::clamp(1.0f - 2.0f * t, 0.0f, 1.0f);
++		mNameAlpha[next] = Math::clamp(2.0f * t - 1.0f, 0.0f, 1.0f);
 +		if (t >= 1.0f)
 +		{
 +			stopSlot(cur);
 +			mCurrent = next;
 +			setSlotAlpha(mCurrent, mOpacity);
++			mNameAlpha[mCurrent] = 1.0f;
 +			mState = PLAYING;
 +			mStateTime = 0;
 +		}
@@ -377,24 +418,164 @@ index 0000000..aebb157
 +		for (float y = 0.0f; y < mSize.y(); y += 3.0f)
 +			Renderer::drawRect(0.0f, y, mSize.x(), 1.0f, color, color);
 +	}
++
++	// name of the game, above the scanlines
++	if (mShowName && Settings::getInstance()->getBool("CarouselVideoName"))
++	{
++		renderName(mCurrent, trans);
++		renderName(1 - mCurrent, trans);
++	}
++}
++
++// ---------------------------------------------------------------- game name
++
++// Full name on up to mNameLines balanced lines (no lonely last word), never cut:
++// a name that does not fit even then gets longer lines.
++std::string SystemVideoPlaylistComponent::wrapName(const std::string& name) const
++{
++	std::vector<std::string> words;
++	{
++		std::string word;
++		for (char c : name)
++		{
++			if (c == ' ' || c == '\t' || c == '\n')
++			{
++				if (!word.empty()) { words.push_back(word); word.clear(); }
++			}
++			else
++				word += c;
++		}
++		if (!word.empty())
++			words.push_back(word);
++	}
++	if (words.empty())
++		return "";
++
++	const float maxWidth = mNameWidth * mSize.x();
++	const int count = (int)words.size();
++	auto width = [&](int from, int to) // words [from, to)
++	{
++		std::string line = words[from];
++		for (int i = from + 1; i < to; i++)
++			line += " " + words[i];
++		return mNameFont->sizeText(line).x();
++	};
++
++	// fewest lines that fit, then the cuts that make the widest line the narrowest
++	std::vector<int> bestCuts;
++	float bestWidth = 0.0f;
++	std::vector<int> cuts;
++	std::function<void(int, int)> place = [&](int linesLeft, int from)
++	{
++		if (linesLeft == 1)
++		{
++			cuts.push_back(count);
++			float widest = 0.0f;
++			for (size_t i = 0; i + 1 < cuts.size(); i++)
++				widest = std::max(widest, width(cuts[i], cuts[i + 1]));
++			if (widest <= maxWidth && (bestCuts.empty() || widest < bestWidth))
++			{
++				bestWidth = widest;
++				bestCuts = cuts;
++			}
++			cuts.pop_back();
++			return;
++		}
++		for (int next = from + 1; next <= count - (linesLeft - 1); next++)
++		{
++			cuts.push_back(next);
++			place(linesLeft - 1, next);
++			cuts.pop_back();
++		}
++	};
++	for (int lines = 1; lines <= std::min(mNameLines, count) && bestCuts.empty(); lines++)
++	{
++		cuts.assign(1, 0);
++		place(lines, 0);
++	}
++
++	// still too long: fill each line as much as possible, with as many lines as needed
++	if (bestCuts.empty())
++	{
++		bestCuts.push_back(0);
++		int from = 0;
++		while (from < count)
++		{
++			int to = from + 1;
++			while (to < count && width(from, to + 1) <= maxWidth)
++				to++;
++			bestCuts.push_back(to);
++			from = to;
++		}
++	}
++
++	std::string text;
++	for (size_t i = 0; i + 1 < bestCuts.size(); i++)
++	{
++		if (i > 0)
++			text += "\n";
++		for (int w = bestCuts[i]; w < bestCuts[i + 1]; w++)
++			text += (w > bestCuts[i] ? " " : "") + words[w];
++	}
++	return text;
++}
++
++void SystemVideoPlaylistComponent::buildName(int slot)
++{
++	mNameCache[slot].reset();
++	if (!mNameFont || mName[slot].empty())
++		return;
++	mNameCache[slot].reset(mNameFont->buildTextCache(wrapName(mName[slot]), Vector2f(0.0f, 0.0f), mNameColor, 0.0f, ALIGN_LEFT, NAME_LINE_SPACING));
++}
++
++void SystemVideoPlaylistComponent::renderName(int slot, const Transform4x4f& trans)
++{
++	if (!mNameCache[slot] || mNameAlpha[slot] <= 0.0f)
++		return;
++
++	const float alpha = mNameAlpha[slot] * (float)(mNameColor & 0xFF) / 255.0f;
++	Transform4x4f base = trans;
++	base.translate(Vector3f(Math::round(mNamePos.x() * mSize.x()), Math::round(mNamePos.y() * mSize.y()), 0.0f));
++
++	// soft shadow: the text a few times, slightly moved, dark and see-through
++	if (mNameShadow > 0.0f)
++	{
++		const float offsets[][2] = { { 1.0f, 2.0f }, { 2.0f, 2.0f }, { 1.0f, 3.0f }, { 0.0f, 2.0f }, { 2.0f, 1.0f } };
++		const unsigned int shadowAlpha = (unsigned int)Math::round(alpha * mNameShadow * 0.35f * 255.0f);
++		mNameCache[slot]->setColor(0x00000000 | shadowAlpha);
++		for (auto& o : offsets)
++		{
++			Transform4x4f t = base;
++			t.translate(Vector3f(o[0], o[1], 0.0f));
++			Renderer::setMatrix(t);
++			mNameFont->renderTextCache(mNameCache[slot].get());
++		}
++	}
++
++	mNameCache[slot]->setColor((mNameColor & 0xFFFFFF00) | (unsigned int)Math::round(alpha * 255.0f));
++	Renderer::setMatrix(base);
++	mNameFont->renderTextCache(mNameCache[slot].get());
 +}
 diff --git a/es-app/src/components/SystemVideoPlaylistComponent.h b/es-app/src/components/SystemVideoPlaylistComponent.h
 new file mode 100644
-index 0000000..d558f58
+index 0000000..b7d98db
 --- /dev/null
 +++ b/es-app/src/components/SystemVideoPlaylistComponent.h
-@@ -0,0 +1,88 @@
+@@ -0,0 +1,113 @@
 +#pragma once
 +#ifndef ES_APP_COMPONENTS_SYSTEM_VIDEO_PLAYLIST_COMPONENT_H
 +#define ES_APP_COMPONENTS_SYSTEM_VIDEO_PLAYLIST_COMPONENT_H
 +
 +#include "GuiComponent.h"
++#include <memory>
 +#include <random>
 +#include <set>
 +#include <string>
 +#include <vector>
 +
++class Font;
 +class SystemData;
++class TextCache;
 +class VideoVlcComponent;
 +
 +// cygnus-video: live background playlist for the system view.
@@ -412,6 +593,14 @@ index 0000000..d558f58
 +//     <ratingBoost>2</ratingBoost>
 +//     <unratedRating>0.5</unratedRating>  rating used for games without one
 +//     <scanlines>0.12</scanlines>      darkness of the scanlines (0 = none)
++//     <showName>true</showName>        name of the game over its video (also
++//                                      "GAME NAME ON CAROUSEL VIDEOS" in UI settings)
++//     <namePos>0.02 0.017</namePos>    top left corner of the name, in the element
++//     <nameWidth>0.45</nameWidth>      line width, as a part of the element width
++//     <nameLines>3</nameLines>         lines used before a line grows longer
++//     <nameFontPath/> <nameFontSize>0.046</nameFontSize>  (size: part of screen height)
++//     <nameColor>FFFFFF</nameColor>
++//     <nameShadow>0.7</nameShadow>     darkness of the soft shadow (0 = none)
 +//   </videoplaylist>
 +class SystemVideoPlaylistComponent : public GuiComponent
 +{
@@ -440,11 +629,17 @@ index 0000000..d558f58
 +	void stopAll();
 +	void setSlotAlpha(int slot, float alpha);
 +	void refreshActive();
++	void buildName(int slot);
++	std::string wrapName(const std::string& name) const;
++	void renderName(int slot, const Transform4x4f& trans);
 +
 +	SystemData*            mSystem;
 +	VideoVlcComponent*     mPlayer[2];
 +	std::string            mPath[2];
 +	float                  mAlpha[2];
++	std::string            mName[2];
++	float                  mNameAlpha[2]; // 0 to 1, follows the video of the slot
++	std::unique_ptr<TextCache> mNameCache[2];
 +
 +	State                  mState;
 +	int                    mCurrent;      // slot on screen
@@ -463,15 +658,40 @@ index 0000000..d558f58
 +	float                  mRatingBoost;
 +	float                  mUnrated;
 +	float                  mScanlines;
++	bool                   mShowName;
++	Vector2f               mNamePos;
++	float                  mNameWidth;
++	int                    mNameLines;
++	std::shared_ptr<Font>  mNameFont;
++	unsigned int           mNameColor;
++	float                  mNameShadow;
 +
 +	// weighted pool
 +	std::vector<std::string> mPoolPaths;
++	std::vector<std::string> mPoolNames;
 +	std::vector<double>      mPoolCumul;
 +	static std::set<std::string> sBadPaths;   // shared: a damaged video is skipped everywhere
 +	std::mt19937             mRandom;
 +};
 +
 +#endif // ES_APP_COMPONENTS_SYSTEM_VIDEO_PLAYLIST_COMPONENT_H
+diff --git a/es-app/src/guis/GuiMenu.cpp b/es-app/src/guis/GuiMenu.cpp
+index b116edd..b717be7 100644
+--- a/es-app/src/guis/GuiMenu.cpp
++++ b/es-app/src/guis/GuiMenu.cpp
+@@ -238,6 +238,12 @@ void GuiMenu::openUISettings()
+ 	s->addWithLabel("QUICK SYSTEM SELECT", quick_sys_select);
+ 	s->addSaveFunc([quick_sys_select] { Settings::getInstance()->setBool("QuickSystemSelect", quick_sys_select->getState()); });
+ 
++	// cygnus-video: name of the game over the carousel videos (themes with a videoplaylist)
++	auto video_name = std::make_shared<SwitchComponent>(mWindow);
++	video_name->setState(Settings::getInstance()->getBool("CarouselVideoName"));
++	s->addWithLabel("GAME NAME ON CAROUSEL VIDEOS", video_name);
++	s->addSaveFunc([video_name] { Settings::getInstance()->setBool("CarouselVideoName", video_name->getState()); });
++
+ 	// carousel transition option
+ 	auto move_carousel = std::make_shared<SwitchComponent>(mWindow);
+ 	move_carousel->setState(Settings::getInstance()->getBool("MoveCarousel"));
 diff --git a/es-app/src/views/SystemView.cpp b/es-app/src/views/SystemView.cpp
 index 03b56bb..24a1fdc 100644
 --- a/es-app/src/views/SystemView.cpp
@@ -720,8 +940,20 @@ index cdc0003..5f644e3 100644
  }
  
  void ViewController::playViewTransition()
+diff --git a/es-core/src/Settings.cpp b/es-core/src/Settings.cpp
+index c599afb..2240cfa 100644
+--- a/es-core/src/Settings.cpp
++++ b/es-core/src/Settings.cpp
+@@ -80,6 +80,7 @@ void Settings::setDefaults()
+ 	mBoolMap["HideConsole"] = true;
+ 	mBoolMap["QuickSystemSelect"] = true;
+ 	mBoolMap["MoveCarousel"] = true;
++	mBoolMap["CarouselVideoName"] = true; // cygnus-video: game name over the carousel videos
+ 
+ 	mBoolMap["ThreadedLoading"] = false;
+ 
 diff --git a/es-core/src/ThemeData.cpp b/es-core/src/ThemeData.cpp
-index db4cc63..3e12118 100644
+index db4cc63..1a4eba1 100644
 --- a/es-core/src/ThemeData.cpp
 +++ b/es-core/src/ThemeData.cpp
 @@ -2,6 +2,7 @@
@@ -741,7 +973,7 @@ index db4cc63..3e12118 100644
  
  std::map<std::string, std::map<std::string, ThemeData::ElementPropertyType>> ThemeData::sElementMap {
  	{ "image", {
-@@ -145,6 +146,21 @@ std::map<std::string, std::map<std::string, ThemeData::ElementPropertyType>> The
+@@ -145,6 +146,29 @@ std::map<std::string, std::map<std::string, ThemeData::ElementPropertyType>> The
  		{ "iconColor", COLOR },
  		{ "fontPath", PATH },
  		{ "fontSize", RESOLUTION_FLOAT } } },
@@ -758,12 +990,20 @@ index db4cc63..3e12118 100644
 +		{ "ratingBoost", FLOAT },
 +		{ "unratedRating", FLOAT },
 +		{ "scanlines", FLOAT },
++		{ "showName", BOOLEAN },
++		{ "namePos", NORMALIZED_PAIR },
++		{ "nameWidth", FLOAT },
++		{ "nameLines", FLOAT },
++		{ "nameFontPath", PATH },
++		{ "nameFontSize", FLOAT },
++		{ "nameColor", COLOR },
++		{ "nameShadow", FLOAT },
 +		{ "zIndex", FLOAT },
 +		{ "visible", BOOLEAN } } },
  	{ "video", {
  		{ "pos", RESOLUTION_PAIR },
  		{ "size", RESOLUTION_PAIR },
-@@ -153,6 +169,8 @@ std::map<std::string, std::map<std::string, ThemeData::ElementPropertyType>> The
+@@ -153,6 +177,8 @@ std::map<std::string, std::map<std::string, ThemeData::ElementPropertyType>> The
  		{ "rotation", FLOAT },
  		{ "rotationOrigin", NORMALIZED_PAIR },
  		{ "default", PATH },
@@ -772,7 +1012,7 @@ index db4cc63..3e12118 100644
  		{ "delay", FLOAT },
  	 	{ "visible", BOOLEAN },
  	 	{ "zIndex", FLOAT },
-@@ -616,6 +634,23 @@ const std::shared_ptr<ThemeData>& ThemeData::getDefault()
+@@ -616,6 +642,23 @@ const std::shared_ptr<ThemeData>& ThemeData::getDefault()
  	return theme;
  }
  
@@ -796,7 +1036,7 @@ index db4cc63..3e12118 100644
  std::vector<GuiComponent*> ThemeData::makeExtras(const std::shared_ptr<ThemeData>& theme, const std::string& view, Window* window)
  {
  	std::vector<GuiComponent*> comps;
-@@ -635,6 +670,16 @@ std::vector<GuiComponent*> ThemeData::makeExtras(const std::shared_ptr<ThemeData
+@@ -635,6 +678,16 @@ std::vector<GuiComponent*> ThemeData::makeExtras(const std::shared_ptr<ThemeData
  				comp = new ImageComponent(window);
  			else if(t == "text")
  				comp = new TextComponent(window);
