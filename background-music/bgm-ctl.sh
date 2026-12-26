@@ -7,6 +7,7 @@ CTRL=BGM
 # card that holds the BGM volume (written in ~/.asoundrc by bgm-asound.sh)
 CARD=$(cat ~/.asoundrc ~/.asoundrc.alsa-direct 2>/dev/null | awk '/^pcm\.bgmvol/{f=1} f && $1=="card"{print $2; exit}'); CARD=${CARD:-0}
 S=/dev/shm
+ES='emulationstation/emulationstation( |$)'    # the EmulationStation program itself
 TOK=$S/bgm.token; ETAT=$S/bgm.etat; VUE=$S/bgm.vue; P=$S/bgm.p
 FIFO=$S/bgm.fifo; PID=$S/bgm.pid; MAN=$S/bgm.manuel; JEU=$S/bgm.jeu; CMD=$S/bgm.cmd
 tok="$$.$RANDOM"; echo "$tok" > "$TOK"
@@ -36,10 +37,13 @@ en_pause(){ [ "$(etat_p)" = 2 ] && { echo 1 > "$P"; cmd PAUSE; }; }
 reprise() { [ "$(etat_p)" = 1 ] && { echo 2 > "$P"; cmd PAUSE; }; }
 arret()   { echo stop > "$ETAT"; cmd QUIT; sleep 0.3
             kill "$(cat "$PID" 2>/dev/null)" 2>/dev/null; pkill -f 'mpg123 -o alsa -R -a bgm'
+            # mpg123 -R waits on its input and lets a plain kill wait: make sure it ends
+            sleep 0.3; pkill -9 -f 'mpg123 -o alsa -R -a bgm'; pkill -f "$B/bgm-player.sh"
             rm -f "$FIFO" "$P" "$PID" "$CMD"; }
 echo "$(date +%T) $*" >> $S/bgm.log
 case "$1" in
   play)
+    pgrep -f "$ES" >/dev/null || exit 0           # no music without EmulationStation
     [ -f "$B/off" ] && exit 0
     [ -f "$MAN" ] && exit 0                       # pause manuelle (R3) : on reste en pause
     grep -q 'pcm.bgm' ~/.asoundrc 2>/dev/null || exit 0

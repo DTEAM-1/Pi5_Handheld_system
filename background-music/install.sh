@@ -115,10 +115,13 @@ ok "music folder: $A ($(find "$A" -maxdepth 1 -iname '*.mp3' | wc -l) MP3 files)
 # ------------------------------------------------------------- EmulationStation
 say "EmulationStation"
 for e in system-select game-select game-start game-end quit; do mkdir -p "$EV/$e"; done
+# The last view is kept in /dev/shm/bgm.vue so that each key press does not restart a fade.
+# "play" is trusted only while the player runs: after EmulationStation was closed without
+# its menu, or mpg123 was killed, the next view starts the music again.
 cat > "$EV/system-select/bgm.sh" <<'EOS'
 #!/bin/sh
 v=; [ -f /dev/shm/bgm.vue ] && read -r v < /dev/shm/bgm.vue
-[ "$v" = play ] && exit 0
+if [ "$v" = play ] && [ -p /dev/shm/bgm.fifo ] && kill -0 "$(cat /dev/shm/bgm.pid 2>/dev/null)" 2>/dev/null; then exit 0; fi
 echo play > /dev/shm/bgm.vue
 setsid -f /opt/retropie/configs/imp/bgm/bgm-ctl.sh play </dev/null >/dev/null 2>&1
 exit 0
@@ -127,7 +130,10 @@ cat > "$EV/game-select/bgm.sh" <<'EOS'
 #!/bin/sh
 if [ "$1" = retropie ]; then w=play; else w=pause; fi
 v=; [ -f /dev/shm/bgm.vue ] && read -r v < /dev/shm/bgm.vue
-[ "$v" = "$w" ] && exit 0
+if [ "$v" = "$w" ]; then
+  [ "$w" = pause ] && exit 0
+  [ -p /dev/shm/bgm.fifo ] && kill -0 "$(cat /dev/shm/bgm.pid 2>/dev/null)" 2>/dev/null && exit 0
+fi
 echo $w > /dev/shm/bgm.vue
 setsid -f /opt/retropie/configs/imp/bgm/bgm-ctl.sh $w </dev/null >/dev/null 2>&1
 exit 0
