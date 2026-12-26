@@ -78,6 +78,7 @@ The patch adds one theme element, `videoplaylist`, usable in the `system` view o
 | `SystemView` | starts the playlist of the system in focus once the carousel stops, stops it everywhere else |
 | `ThemeData` | the `videoplaylist` element and feature, and the fixed `video` element in the system view |
 | `VideoVlcComponent` | random start point, crop instead of stretch, no sound, alpha fade, detection of unplayable files |
+| `ViewController` | sends `system-select` / `game-select` each time the carousel or a game list is shown, also with left/right between game lists, so that [Background music](../background-music/README.md) follows every move |
 
 While one video plays, the next one is opened, seeked to a random point and decoded off screen, so the crossfade starts on a real picture. Decoding runs in VLC's own threads; stopping a video is done on EmulationStation's background cleanup thread. The crossfade is exact: the two videos mix as `t × B + (1 − t) × A` at the chosen opacity over the theme background, with no dip to black.
 

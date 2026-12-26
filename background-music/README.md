@@ -83,6 +83,13 @@ RetroPie menu, **Background Music**: music on/off, pause/resume, previous track,
 
 EmulationStation sends `system-select` and `game-select` when a button is **released**: A opens a game list, then its release sends `game-select`; B goes back, then its release sends `system-select`.
 
+What keeps the music in the right place:
+
+- **Moving between game lists** (left/right in a list) sends no event in a standard EmulationStation, and a release during the slide can be lost: the music could stay off back in the RetroPie menu, or keep playing in a game list. The EmulationStation of [Carousel videos](../carousel-videos/README.md) also sends the event each time a view is shown. With a standard EmulationStation, the next button pressed puts the music right.
+- **One player only**: views shown at the same moment (start of EmulationStation) could start two players, and the second one could not be paused. A lock keeps one.
+- **EmulationStation closed another way** than its menu (window closed, F4, Ctrl+C in a terminal, crash) sends no `quit`: the player sees within about 4 seconds that EmulationStation is gone and stops.
+- **Player stopped by hand** (`pkill mpg123`): the next view starts the music again, no reboot needed.
+
 Sound goes through `dmix` (or the sound server), so the music, the menu sounds and the videos can play together. With [Wireless display](../wireless-display/README.md) streaming, the same `bgm` device goes through PipeWire, so the music is heard in Moonlight too.
 
 ### The menu launcher

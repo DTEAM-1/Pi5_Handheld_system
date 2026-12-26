@@ -691,6 +691,35 @@ index abfe459..ef7e506 100644
  
  	SystemViewCarousel mCarousel;
  	TextComponent mSystemInfo;
+diff --git a/es-app/src/views/ViewController.cpp b/es-app/src/views/ViewController.cpp
+index cdc0003..5f644e3 100644
+--- a/es-app/src/views/ViewController.cpp
++++ b/es-app/src/views/ViewController.cpp
+@@ -110,6 +110,10 @@ void ViewController::goToSystemView(SystemData* system)
+ 	PowerSaver::setState(true);
+ 
+ 	playViewTransition();
++
++	// cygnus-video: tell scripts which view is now shown. The transition locks the input,
++	// so the key release that used to fire this event can be lost (background music).
++	Scripting::fireEvent("system-select", system->getName(), "goto");
+ }
+ 
+ void ViewController::goToNextGameList()
+@@ -154,6 +158,13 @@ void ViewController::goToGameList(SystemData* system)
+ 		mCurrentView->onShow();
+ 	}
+ 	playViewTransition();
++
++	// cygnus-video: same for game lists, also when switching list with left/right
++	FileData* cursor = mCurrentView ? getGameListView(system)->getCursor() : NULL;
++	if (cursor != NULL)
++		Scripting::fireEvent("game-select", system->getName(), cursor->getPath(), cursor->getName(), "goto");
++	else
++		Scripting::fireEvent("game-select", "NULL", "NULL", "NULL", "goto");
+ }
+ 
+ void ViewController::playViewTransition()
 diff --git a/es-core/src/ThemeData.cpp b/es-core/src/ThemeData.cpp
 index db4cc63..3e12118 100644
 --- a/es-core/src/ThemeData.cpp
