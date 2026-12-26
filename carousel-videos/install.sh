@@ -223,7 +223,7 @@ block = '''    <!-- carousel-videos:begin -->
          console picture (zIndex 10) and the carousel logo (zIndex 40).
          Weight of a game = ratingBase + ratingBoost x rating^2 (rating 0 to 1).
          Name of the game at the top left, full, on up to nameLines balanced lines;
-         on/off: showName here, or "GAME NAME ON CAROUSEL VIDEOS" in UI settings. -->
+         off by default: turn on "GAME NAME ON CAROUSEL VIDEOS" in UI settings. -->
     <feature supported="videoplaylist">
         <view name="system">
             <videoplaylist name="cygnus-playlist" extra="true">
