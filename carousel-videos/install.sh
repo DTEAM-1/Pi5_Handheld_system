@@ -241,7 +241,7 @@ block = '''    <!-- carousel-videos:begin -->
                 <namePos>0.02 0.017</namePos>
                 <nameWidth>0.45</nameWidth>
                 <nameLines>3</nameLines>
-                <nameFontPath>./_res/fonts/TitilliumWeb-SemiBold.ttf</nameFontPath>
+                <nameFontPath>./_res/fonts/TitilliumWeb-Regular.ttf</nameFontPath>
                 <nameFontSize>0.046</nameFontSize>
                 <nameColor>FFFFFF</nameColor>
                 <nameShadow>0.7</nameShadow>
