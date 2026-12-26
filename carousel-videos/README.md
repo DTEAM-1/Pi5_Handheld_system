@@ -6,7 +6,7 @@ In the EmulationStation system carousel, the videos of the system's own games pl
 - silent, so the [background music](../background-music/README.md) keeps playing;
 - 6 seconds per video, then a 2-second crossfade to the next one, each video starting at a random point;
 - the **best rated games come back more often**;
-- the **name of the game** at the top left, in white, full, on up to 3 balanced lines, fading with its video. On/off in the EmulationStation menu: **UI Settings > Game name on carousel videos**;
+- the **name of the game** at the top left, in white, full, on up to 3 balanced lines, fading with its video. **Off by default**: turn it on in the EmulationStation menu, **UI Settings > Game name on carousel videos**;
 - the **Favorites**, **Last Played** and **All Games** collections play their own games;
 - a system without videos keeps the normal theme, and a damaged video is skipped.
 
@@ -50,7 +50,7 @@ At the end of `~/.emulationstation/themes/cygnus-bleu-flammes-video/common.xml`,
 | `ratingBase` | 0.15 | chance kept by the lowest rated games |
 | `unratedRating` | 0.5 | rating used for games without one |
 | `scanlines` | 0.12 | darkness of the scanlines, 0 = none |
-| `showName` | true | name of the game over its video (the menu switch must be on too) |
+| `showName` | true | name of the game over its video, when the menu switch is on (off by default) |
 | `namePos` | 0.02 0.017 | top left corner of the name, as a part of the video box |
 | `nameWidth` | 0.45 | width of a line, as a part of the video box width |
 | `nameLines` | 3 | lines used before a line grows longer (the name is never cut) |
@@ -83,7 +83,7 @@ The patch adds one theme element, `videoplaylist`, usable in the `system` view o
 | Part | Role |
 |---|---|
 | `SystemVideoPlaylistComponent` | new: picks the videos, runs two VLC players in turn, draws the crossfade and the game name |
-| `GuiMenu`, `Settings` | the **Game name on carousel videos** switch in UI Settings (`CarouselVideoName`, on by default) |
+| `GuiMenu`, `Settings` | the **Game name on carousel videos** switch in UI Settings (`CarouselVideoName`, off by default) |
 | `SystemView` | starts the playlist of the system in focus once the carousel stops, stops it everywhere else |
 | `ThemeData` | the `videoplaylist` element and feature, and the fixed `video` element in the system view |
 | `VideoVlcComponent` | random start point, crop instead of stretch, no sound, alpha fade, detection of unplayable files |

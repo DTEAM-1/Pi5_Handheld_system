@@ -948,7 +948,7 @@ index c599afb..2240cfa 100644
  	mBoolMap["HideConsole"] = true;
  	mBoolMap["QuickSystemSelect"] = true;
  	mBoolMap["MoveCarousel"] = true;
-+	mBoolMap["CarouselVideoName"] = true; // cygnus-video: game name over the carousel videos
++	mBoolMap["CarouselVideoName"] = false; // cygnus-video: game name over the carousel videos (off by default)
  
  	mBoolMap["ThreadedLoading"] = false;
  
