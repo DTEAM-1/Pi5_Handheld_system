@@ -54,7 +54,7 @@ At the end of `~/.emulationstation/themes/cygnus-bleu-flammes-video/common.xml`,
 | `namePos` | 0.02 0.017 | top left corner of the name, as a part of the video box |
 | `nameWidth` | 0.45 | width of a line, as a part of the video box width |
 | `nameLines` | 3 | lines used before a line grows longer (the name is never cut) |
-| `nameFontPath`, `nameFontSize` | Titillium Web SemiBold, 0.046 | font, size as a part of the screen height |
+| `nameFontPath`, `nameFontSize` | Titillium Web Regular (same as the bottom bar), 0.046 | font, size as a part of the screen height |
 | `nameColor` | FFFFFF | color of the name |
 | `nameShadow` | 0.7 | darkness of the soft shadow, 0 = none |
 | `pos`, `size`, `zIndex` | full screen above the bottom bar, 5 | where the video goes, and in front of what |
