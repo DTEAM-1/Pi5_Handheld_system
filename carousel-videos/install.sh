@@ -157,6 +157,10 @@ if [ -f "$ESCFG/.language-patch" ]; then
   sudo git -C "$BUILD" apply --check "$LANG_PATCH" 2>/dev/null || die "es-language.patch does not fit this EmulationStation version, nothing was changed"
   sudo git -C "$BUILD" apply "$LANG_PATCH" || die "git apply es-language.patch failed, nothing was changed"
   ok "language patch kept (../language)"
+  # newer texts of the patch (menu entry of the game name)
+  for f in "$SRC"/../language/*.ini; do
+    [ -f "$ESCFG/lang/$(basename "$f")" ] && install -m 644 "$f" "$ESCFG/lang/"
+  done
 fi
 sudo "$RPS/retropie_packages.sh" emulationstation build > /tmp/carousel-videos-build.log 2>&1
 es_patched "$BUILD" || die "the build failed, nothing was changed. Log: /tmp/carousel-videos-build.log"
@@ -217,7 +221,9 @@ block = '''    <!-- carousel-videos:begin -->
          normal theme; only an EmulationStation with cygnus-video.patch plays the videos.
          Video layer in front of the flames (zIndex 1), behind the bar, mascot and
          console picture (zIndex 10) and the carousel logo (zIndex 40).
-         Weight of a game = ratingBase + ratingBoost x rating^2 (rating 0 to 1). -->
+         Weight of a game = ratingBase + ratingBoost x rating^2 (rating 0 to 1).
+         Name of the game at the top left, full, on up to nameLines balanced lines;
+         on/off: showName here, or "GAME NAME ON CAROUSEL VIDEOS" in UI settings. -->
     <feature supported="videoplaylist">
         <view name="system">
             <videoplaylist name="cygnus-playlist" extra="true">
@@ -231,6 +237,14 @@ block = '''    <!-- carousel-videos:begin -->
                 <ratingBoost>2</ratingBoost>
                 <unratedRating>0.5</unratedRating>
                 <scanlines>0.12</scanlines>
+                <showName>true</showName>
+                <namePos>0.02 0.017</namePos>
+                <nameWidth>0.45</nameWidth>
+                <nameLines>3</nameLines>
+                <nameFontPath>./_res/fonts/TitilliumWeb-SemiBold.ttf</nameFontPath>
+                <nameFontSize>0.046</nameFontSize>
+                <nameColor>FFFFFF</nameColor>
+                <nameShadow>0.7</nameShadow>
                 <zIndex>5</zIndex>
             </videoplaylist>
         </view>

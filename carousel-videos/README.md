@@ -6,6 +6,7 @@ In the EmulationStation system carousel, the videos of the system's own games pl
 - silent, so the [background music](../background-music/README.md) keeps playing;
 - 6 seconds per video, then a 2-second crossfade to the next one, each video starting at a random point;
 - the **best rated games come back more often**;
+- the **name of the game** at the top left, in white, full, on up to 3 balanced lines, fading with its video. On/off in the EmulationStation menu: **UI Settings > Game name on carousel videos**;
 - the **Favorites**, **Last Played** and **All Games** collections play their own games;
 - a system without videos keeps the normal theme, and a damaged video is skipped.
 
@@ -49,6 +50,13 @@ At the end of `~/.emulationstation/themes/cygnus-bleu-flammes-video/common.xml`,
 | `ratingBase` | 0.15 | chance kept by the lowest rated games |
 | `unratedRating` | 0.5 | rating used for games without one |
 | `scanlines` | 0.12 | darkness of the scanlines, 0 = none |
+| `showName` | true | name of the game over its video (the menu switch must be on too) |
+| `namePos` | 0.02 0.017 | top left corner of the name, as a part of the video box |
+| `nameWidth` | 0.45 | width of a line, as a part of the video box width |
+| `nameLines` | 3 | lines used before a line grows longer (the name is never cut) |
+| `nameFontPath`, `nameFontSize` | Titillium Web SemiBold, 0.046 | font, size as a part of the screen height |
+| `nameColor` | FFFFFF | color of the name |
+| `nameShadow` | 0.7 | darkness of the soft shadow, 0 = none |
 | `pos`, `size`, `zIndex` | full screen above the bottom bar, 5 | where the video goes, and in front of what |
 
 Weight of a game in the draw = `ratingBase + ratingBoost × rating²`, with the game list rating from 0 to 1. With the defaults, a 5-star game is picked about 9 times as often as a 1-star game, and 3 times as often as a game without a rating. EmulationStation stores `0` for games that were never rated: they count as unrated.
@@ -74,7 +82,8 @@ The patch adds one theme element, `videoplaylist`, usable in the `system` view o
 
 | Part | Role |
 |---|---|
-| `SystemVideoPlaylistComponent` | new: picks the videos, runs two VLC players in turn and draws the crossfade |
+| `SystemVideoPlaylistComponent` | new: picks the videos, runs two VLC players in turn, draws the crossfade and the game name |
+| `GuiMenu`, `Settings` | the **Game name on carousel videos** switch in UI Settings (`CarouselVideoName`, on by default) |
 | `SystemView` | starts the playlist of the system in focus once the carousel stops, stops it everywhere else |
 | `ThemeData` | the `videoplaylist` element and feature, and the fixed `video` element in the system view |
 | `VideoVlcComponent` | random start point, crop instead of stretch, no sound, alpha fade, detection of unplayable files |
