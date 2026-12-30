@@ -34,7 +34,7 @@ What the installer does:
 
 1. Keeps a copy of the current EmulationStation in `/opt/retropie/supplementary/emulationstation.before-video`, once. It is never overwritten, and `remove` puts it back.
 2. Downloads EmulationStation with RetroPie-Setup, applies [`cygnus-video.patch`](cygnus-video.patch), builds and installs it. It installs only after a successful build, and puts the copy back if the install step fails.
-3. Updates `cygnus-blue-flames` (`git pull`, downloads it if missing), copies it again into `~/.emulationstation/themes/cygnus-bleu-flammes-video`, adds the video playlist to its `common.xml`, and selects it. The copy is made fresh each time, so it always has the systems and icons of the original; the values you changed in its `<videoplaylist>` block are kept.
+3. Updates `cygnus-blue-flames` (`git pull`, also when it was installed by RetroPie-Setup in `/etc/emulationstation/themes`; downloads it if missing), copies it again into `~/.emulationstation/themes/cygnus-bleu-flammes-video`, adds the video playlist to its `common.xml`, and selects it. The copy is made fresh each time, so it always has the systems and icons of the original; the values you changed in its `<videoplaylist>` block are kept.
 
 A RetroPie update of EmulationStation replaces the patched one: the theme still works, without the videos. Run `install.sh` again to get them back.
 
