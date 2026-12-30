@@ -3,6 +3,8 @@
 # Live game videos in the EmulationStation system carousel - installer
 #
 #   bash install.sh            install or update
+#   bash install.sh theme      only refresh the theme copy from cygnus-blue-flames
+#                              (new systems, icons), no EmulationStation rebuild
 #   bash install.sh remove     go back to the original EmulationStation and theme
 #   bash install.sh status     show what is installed, change nothing
 #
@@ -15,9 +17,10 @@
 #   1. keeps a copy of the current EmulationStation (once, never overwritten)
 #   2. rebuilds EmulationStation from RetroPie-Setup with cygnus-video.patch
 #      (adds the "videoplaylist" theme element), about 15 minutes on a Pi 5
-#   3. makes a copy of the cygnus-blue-flames theme, cygnus-bleu-flammes-video,
-#      with the playlist added, and selects it
-# The original cygnus-blue-flames theme is never modified.
+#   3. updates cygnus-blue-flames (git pull) and makes a fresh copy of it,
+#      cygnus-bleu-flammes-video, with the playlist added, and selects it
+# The copy is made again at each run, so it always has the systems of the
+# original; the settings of its <videoplaylist> block are kept.
 #
 # Needs: RetroPie on Raspberry Pi OS / Debian Trixie. Made on a Pi 5.
 # Run it as the RetroPie user (pi), from SSH, without sudo, EmulationStation closed.
@@ -104,7 +107,137 @@ if [ "${1:-}" = remove ]; then
   exit 0
 fi
 
-[ -z "${1:-}" ] || die "usage: bash install.sh [remove|status]"
+install_theme() {
+say "Theme $THEME_NAME"
+ORIG=""
+for d in "$HOME/.emulationstation/themes/$THEME_SRC_NAME" "/etc/emulationstation/themes/$THEME_SRC_NAME"; do
+  [ -f "$d/common.xml" ] && { ORIG="$d"; break; }
+done
+if [ -z "$ORIG" ]; then
+  mkdir -p "$HOME/.emulationstation/themes"
+  git clone -q --depth 1 "$THEME_REPO" "$HOME/.emulationstation/themes/$THEME_SRC_NAME" || die "could not download $THEME_REPO"
+  ORIG="$HOME/.emulationstation/themes/$THEME_SRC_NAME"
+fi
+# the original gets the new systems and icons of its repository
+if [ -d "$ORIG/.git" ] && [ -w "$ORIG" ]; then
+  if git -C "$ORIG" pull -q --ff-only 2>/dev/null; then ok "original updated: $ORIG"
+  else warn "could not update $ORIG (offline or changed by hand), using it as it is"; fi
+else
+  ok "original: $ORIG"
+fi
+# fresh copy: the copy follows the original (new systems, icons); the settings of
+# its <videoplaylist> block are kept
+KEEP="$(mktemp)"
+[ -f "$THEME/common.xml" ] && python3 - "$THEME/common.xml" "$KEEP" <<'PY'
+import re, sys
+s = open(sys.argv[1], encoding="utf-8").read()
+m = re.search(r"[ \t]*<!-- carousel-videos:begin -->.*?<!-- carousel-videos:end -->\n?", s, flags=re.S)
+open(sys.argv[2], "w", encoding="utf-8").write(m.group(0) if m else "")
+PY
+if [ -d "$THEME" ] && [ ! -f "$MARK" ]; then
+  warn "$THEME was not made by this installer: kept as $THEME.old"
+  rm -rf "$THEME.old"; mv "$THEME" "$THEME.old"
+fi
+rm -rf "$THEME"
+mkdir -p "$(dirname "$THEME")"
+cp -a "$ORIG" "$THEME" && rm -rf "$THEME/.git" || die "could not copy the theme"
+touch "$MARK"
+ok "copy made again from the original: $THEME"
+
+# Adds the playlist to common.xml; running it again replaces it (same result)
+python3 - "$THEME/common.xml" "$KEEP" <<'PY' || die "could not edit $THEME/common.xml"
+import re, sys
+p = sys.argv[1]
+kept = open(sys.argv[2], encoding="utf-8").read() if len(sys.argv) > 2 else ""
+s = open(p, encoding="utf-8").read()
+# remove an earlier version: this block, a previous live block, or the montage <video>
+s = re.sub(r"\n?[ \t]*<!-- carousel-videos:begin -->.*?<!-- carousel-videos:end -->[ \t]*\n?", "\n", s, flags=re.S)
+s = re.sub(r"\n?[ \t]*<!-- cygnus-bleu-flammes-video :.*?-->[ \t]*\n?", "\n", s, flags=re.S)
+s = re.sub(r"\n?[ \t]*<feature supported=\"videoplaylist\">.*?</feature>[ \t]*\n?", "\n", s, flags=re.S)
+s = re.sub(r"\n?[ \t]*<video name=\"cygnus-video\".*?</video>[ \t]*\n?", "\n", s, flags=re.S)
+# the flames background goes behind the video
+m = re.search(r"<image name=\"system-background\"[^>]*>(.*?)</image>", s, flags=re.S)
+if not m:
+    sys.exit("no system-background image in common.xml")
+if "<zIndex>" not in m.group(1):
+    body = m.group(1).rstrip() + "\n            <zIndex>1</zIndex>\n        "
+    s = s[:m.start(1)] + body + s[m.end(1):]
+block = '''    <!-- carousel-videos:begin -->
+    <!-- Live game videos in the system carousel (Pi5_Handheld_system/carousel-videos).
+         Inside a "feature" block: a standard EmulationStation skips it and shows the
+         normal theme; only an EmulationStation with cygnus-video.patch plays the videos.
+         Video layer in front of the flames (zIndex 1), behind the bar, mascot and
+         console picture (zIndex 10) and the carousel logo (zIndex 40).
+         Weight of a game = ratingBase + ratingBoost x rating^2 (rating 0 to 1).
+         Name of the game at the top left, full, on up to nameLines balanced lines;
+         off by default: turn on "GAME NAME ON CAROUSEL VIDEOS" in UI settings. -->
+    <feature supported="videoplaylist">
+        <view name="system">
+            <videoplaylist name="cygnus-playlist" extra="true">
+                <origin>0 0</origin>
+                <pos>0 0</pos>
+                <size>1 0.9375</size>
+                <opacity>0.55</opacity>
+                <clipDuration>6</clipDuration>
+                <fadeDuration>2</fadeDuration>
+                <ratingBase>0.15</ratingBase>
+                <ratingBoost>2</ratingBoost>
+                <unratedRating>0.5</unratedRating>
+                <scanlines>0.12</scanlines>
+                <showName>true</showName>
+                <namePos>0.02 0.017</namePos>
+                <nameWidth>0.45</nameWidth>
+                <nameLines>3</nameLines>
+                <nameFontPath>./_res/fonts/TitilliumWeb-Regular.ttf</nameFontPath>
+                <nameFontSize>0.046</nameFontSize>
+                <nameColor>FFFFFF</nameColor>
+                <nameShadow>0.7</nameShadow>
+                <zIndex>5</zIndex>
+            </videoplaylist>
+        </view>
+    </feature>
+    <!-- carousel-videos:end -->
+'''
+# settings changed by hand in the previous copy are kept (new settings get their default)
+old_defaults = {"nameFontPath": "./_res/fonts/TitilliumWeb-SemiBold.ttf"}
+for key, value in re.findall(r"<(\w+)>([^<]*)</\1>", kept):
+    if old_defaults.get(key) == value.strip():
+        continue
+    block = re.sub(r"(<%s>)[^<]*(</%s>)" % (key, key), lambda m: m.group(1) + value + m.group(2), block, count=1)
+i = s.rindex("</theme>")
+s = s[:i].rstrip() + "\n\n" + block + s[i:]
+open(p, "w", encoding="utf-8").write(s)
+PY
+python3 -c "import xml.dom.minidom,sys; xml.dom.minidom.parse(sys.argv[1])" "$THEME/common.xml" 2>/dev/null \
+  || die "$THEME/common.xml is not valid XML anymore"
+rm -f "$KEEP"
+ok "playlist added to $THEME/common.xml"
+
+# leftovers of the earlier montage version, if any
+rm -rf "$THEME/_video"
+[ -f /opt/retropie/configs/all/autostart.sh ] && sed -i '/cygnus_video_montage/d' /opt/retropie/configs/all/autostart.sh
+
+cur="$(theme_get)"
+if [ "$cur" != "$THEME_NAME" ]; then
+  echo "${cur:-$THEME_SRC_NAME}" > "$STATE"
+  theme_set "$THEME_NAME" && ok "theme in use: $THEME_NAME (was ${cur:-none})"
+else
+  ok "theme in use: $THEME_NAME"
+fi
+}
+
+# -------------------------------------------------------------------- theme only
+if [ "${1:-}" = theme ]; then
+  [ -f "$MARK" ] || die "not installed yet: run bash install.sh first"
+  es_closed || die "quit EmulationStation first (Start, Quit)"
+  command -v git >/dev/null || die "git is missing: sudo apt install git"
+  install_theme
+  say "Done"
+  echo "   Start EmulationStation."
+  exit 0
+fi
+
+[ -z "${1:-}" ] || die "usage: bash install.sh [theme|remove|status]"
 
 # ------------------------------------------------------------------- checks
 [ -f "$PATCH" ] || die "cygnus-video.patch is missing next to install.sh"
@@ -180,96 +313,7 @@ fi
 ok "installed in $ESD"
 sudo "$RPS/retropie_packages.sh" emulationstation clean >/dev/null 2>&1 && ok "build folder removed"
 
-# -------------------------------------------------------------------- theme
-say "Theme $THEME_NAME"
-ORIG=""
-for d in "$HOME/.emulationstation/themes/$THEME_SRC_NAME" "/etc/emulationstation/themes/$THEME_SRC_NAME"; do
-  [ -f "$d/common.xml" ] && { ORIG="$d"; break; }
-done
-if [ -z "$ORIG" ]; then
-  mkdir -p "$HOME/.emulationstation/themes"
-  git clone -q --depth 1 "$THEME_REPO" "$HOME/.emulationstation/themes/$THEME_SRC_NAME" || die "could not download $THEME_REPO"
-  ORIG="$HOME/.emulationstation/themes/$THEME_SRC_NAME"
-fi
-ok "original: $ORIG (not modified)"
-if [ ! -d "$THEME" ]; then
-  mkdir -p "$(dirname "$THEME")"
-  cp -a "$ORIG" "$THEME" && rm -rf "$THEME/.git" || die "could not copy the theme"
-fi
-touch "$MARK"
-
-# Adds the playlist to common.xml; running it again replaces it (same result)
-python3 - "$THEME/common.xml" <<'PY' || die "could not edit $THEME/common.xml"
-import re, sys
-p = sys.argv[1]
-s = open(p, encoding="utf-8").read()
-# remove an earlier version: this block, a previous live block, or the montage <video>
-s = re.sub(r"\n?[ \t]*<!-- carousel-videos:begin -->.*?<!-- carousel-videos:end -->[ \t]*\n?", "\n", s, flags=re.S)
-s = re.sub(r"\n?[ \t]*<!-- cygnus-bleu-flammes-video :.*?-->[ \t]*\n?", "\n", s, flags=re.S)
-s = re.sub(r"\n?[ \t]*<feature supported=\"videoplaylist\">.*?</feature>[ \t]*\n?", "\n", s, flags=re.S)
-s = re.sub(r"\n?[ \t]*<video name=\"cygnus-video\".*?</video>[ \t]*\n?", "\n", s, flags=re.S)
-# the flames background goes behind the video
-m = re.search(r"<image name=\"system-background\"[^>]*>(.*?)</image>", s, flags=re.S)
-if not m:
-    sys.exit("no system-background image in common.xml")
-if "<zIndex>" not in m.group(1):
-    body = m.group(1).rstrip() + "\n            <zIndex>1</zIndex>\n        "
-    s = s[:m.start(1)] + body + s[m.end(1):]
-block = '''    <!-- carousel-videos:begin -->
-    <!-- Live game videos in the system carousel (Pi5_Handheld_system/carousel-videos).
-         Inside a "feature" block: a standard EmulationStation skips it and shows the
-         normal theme; only an EmulationStation with cygnus-video.patch plays the videos.
-         Video layer in front of the flames (zIndex 1), behind the bar, mascot and
-         console picture (zIndex 10) and the carousel logo (zIndex 40).
-         Weight of a game = ratingBase + ratingBoost x rating^2 (rating 0 to 1).
-         Name of the game at the top left, full, on up to nameLines balanced lines;
-         off by default: turn on "GAME NAME ON CAROUSEL VIDEOS" in UI settings. -->
-    <feature supported="videoplaylist">
-        <view name="system">
-            <videoplaylist name="cygnus-playlist" extra="true">
-                <origin>0 0</origin>
-                <pos>0 0</pos>
-                <size>1 0.9375</size>
-                <opacity>0.55</opacity>
-                <clipDuration>6</clipDuration>
-                <fadeDuration>2</fadeDuration>
-                <ratingBase>0.15</ratingBase>
-                <ratingBoost>2</ratingBoost>
-                <unratedRating>0.5</unratedRating>
-                <scanlines>0.12</scanlines>
-                <showName>true</showName>
-                <namePos>0.02 0.017</namePos>
-                <nameWidth>0.45</nameWidth>
-                <nameLines>3</nameLines>
-                <nameFontPath>./_res/fonts/TitilliumWeb-Regular.ttf</nameFontPath>
-                <nameFontSize>0.046</nameFontSize>
-                <nameColor>FFFFFF</nameColor>
-                <nameShadow>0.7</nameShadow>
-                <zIndex>5</zIndex>
-            </videoplaylist>
-        </view>
-    </feature>
-    <!-- carousel-videos:end -->
-'''
-i = s.rindex("</theme>")
-s = s[:i].rstrip() + "\n\n" + block + s[i:]
-open(p, "w", encoding="utf-8").write(s)
-PY
-python3 -c "import xml.dom.minidom,sys; xml.dom.minidom.parse(sys.argv[1])" "$THEME/common.xml" 2>/dev/null \
-  || die "$THEME/common.xml is not valid XML anymore"
-ok "playlist added to $THEME/common.xml"
-
-# leftovers of the earlier montage version, if any
-rm -rf "$THEME/_video"
-[ -f /opt/retropie/configs/all/autostart.sh ] && sed -i '/cygnus_video_montage/d' /opt/retropie/configs/all/autostart.sh
-
-cur="$(theme_get)"
-if [ "$cur" != "$THEME_NAME" ]; then
-  echo "${cur:-$THEME_SRC_NAME}" > "$STATE"
-  theme_set "$THEME_NAME" && ok "theme in use: $THEME_NAME (was ${cur:-none})"
-else
-  ok "theme in use: $THEME_NAME"
-fi
+install_theme
 
 say "Done"
 echo "   Start EmulationStation. Settings: the <videoplaylist> block at the end of"

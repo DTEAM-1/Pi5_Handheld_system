@@ -146,6 +146,7 @@ The stock EmulationStation cannot do this, so step 80 rebuilds it with a patch a
 
 ```bash
 bash Pi5_Handheld_system/carousel-videos/install.sh            # about 15 minutes on a Pi 5
+bash Pi5_Handheld_system/carousel-videos/install.sh theme      # theme only: new systems and icons of cygnus-blue-flames
 bash Pi5_Handheld_system/carousel-videos/install.sh remove     # back to the original EmulationStation and theme
 ```
 
