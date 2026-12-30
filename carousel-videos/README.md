@@ -26,6 +26,7 @@ It takes about 15 minutes on a Pi 5. Then start EmulationStation: the theme **cy
 | Command | What it does |
 |---|---|
 | `bash install.sh` | install, or update after a RetroPie update of EmulationStation |
+| `bash install.sh theme` | only refresh the theme: new systems and icons of cygnus-blue-flames, in a few seconds, no rebuild |
 | `bash install.sh remove` | back to the original EmulationStation and theme |
 | `bash install.sh status` | show what is installed, change nothing |
 
@@ -33,13 +34,15 @@ What the installer does:
 
 1. Keeps a copy of the current EmulationStation in `/opt/retropie/supplementary/emulationstation.before-video`, once. It is never overwritten, and `remove` puts it back.
 2. Downloads EmulationStation with RetroPie-Setup, applies [`cygnus-video.patch`](cygnus-video.patch), builds and installs it. It installs only after a successful build, and puts the copy back if the install step fails.
-3. Copies the theme into `~/.emulationstation/themes/cygnus-bleu-flammes-video`, adds the video playlist to its `common.xml`, and selects it. The original `cygnus-blue-flames` is never modified.
+3. Updates `cygnus-blue-flames` (`git pull`, downloads it if missing), copies it again into `~/.emulationstation/themes/cygnus-bleu-flammes-video`, adds the video playlist to its `common.xml`, and selects it. The copy is made fresh each time, so it always has the systems and icons of the original; the values you changed in its `<videoplaylist>` block are kept.
 
 A RetroPie update of EmulationStation replaces the patched one: the theme still works, without the videos. Run `install.sh` again to get them back.
 
+EmulationStation uses the copy, not the original: after a theme update, run `bash install.sh theme` so the new systems and icons show up.
+
 ## Settings
 
-At the end of `~/.emulationstation/themes/cygnus-bleu-flammes-video/common.xml`, in the `<videoplaylist>` block. Restart EmulationStation after a change.
+At the end of `~/.emulationstation/themes/cygnus-bleu-flammes-video/common.xml`, in the `<videoplaylist>` block. Restart EmulationStation after a change. These values are kept when the installer runs again.
 
 | Setting | Default | Meaning |
 |---|---|---|
