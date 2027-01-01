@@ -118,12 +118,15 @@ if [ -z "$ORIG" ]; then
   git clone -q --depth 1 "$THEME_REPO" "$HOME/.emulationstation/themes/$THEME_SRC_NAME" || die "could not download $THEME_REPO"
   ORIG="$HOME/.emulationstation/themes/$THEME_SRC_NAME"
 fi
-# the original gets the new systems and icons of its repository
-if [ -d "$ORIG/.git" ] && [ -w "$ORIG" ]; then
-  if git -C "$ORIG" pull -q --ff-only 2>/dev/null; then ok "original updated: $ORIG"
+# the original gets the new systems and icons of its repository; a theme installed
+# by RetroPie-Setup (esthemes) is in /etc and belongs to root
+if [ -d "$ORIG/.git" ]; then
+  if [ -w "$ORIG" ]; then up() { git -C "$ORIG" pull -q --ff-only; }
+  else up() { sudo git -C "$ORIG" pull -q --ff-only; }; fi
+  if up 2>/dev/null; then ok "original updated: $ORIG"
   else warn "could not update $ORIG (offline or changed by hand), using it as it is"; fi
 else
-  ok "original: $ORIG"
+  ok "original: $ORIG (not a git copy, used as it is)"
 fi
 # fresh copy: the copy follows the original (new systems, icons); the settings of
 # its <videoplaylist> block are kept
